@@ -1,5 +1,5 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.1';
-import { API_BASE } from './config.js?v=4.1';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.2';
+import { API_BASE } from './config.js?v=4.2';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -142,6 +142,7 @@ const GAS_ACTION_MAP = {
   '/api/state': (m) => ({ action: m === 'PUT' ? 'saveState' : 'getState' }),
   '/api/balances': () => ({ action: 'updateBalances' }),
   '/api/transactions': () => ({ action: 'addTransaction' }),
+  '/api/transactions/batch': () => ({ action: 'addBatch' }),
   '/api/parse-screenshot': () => ({ action: 'parseScreenshot' }),
   '/api/reset': () => ({ action: 'resetBaseline' })
 };
@@ -1180,6 +1181,9 @@ function readFileAsBase64(file) {
 }
 
 function openScreenshotModal() {
+  let batchItems = [];
+  let pendingDupRow = null;
+
   openModal(
     t('screenshot.modalTitle'),
     `
@@ -1193,6 +1197,21 @@ function openScreenshotModal() {
       <div id="ssStatus" class="meta">${esc(t('screenshot.privacyNote'))}</div>
       <div class="meta">${esc(t('screenshot.osNote'))}</div>
 
+      <div class="field">
+        <label for="ssOcrText">${esc(t('screenshot.pasteLabel'))}</label>
+        <textarea id="ssOcrText" rows="3" placeholder="${esc(t('screenshot.pastePlaceholder'))}"></textarea>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm tap" id="ssParseTextBtn">${esc(t('screenshot.parseTextBtn'))}</button>
+        </div>
+      </div>
+
+      <div id="ssBatchWrap" hidden>
+        <div id="ssBatchSummary" class="meta" style="font-weight:600;margin-bottom:6px;"></div>
+        <div id="ssBatchList" class="batch-list"></div>
+      </div>
+
+      <div id="ssDupPrompt" hidden></div>
+
       <label class="switch-row">
         <span>${esc(t('screenshot.autoCommitLabel'))}</span>
         <input id="ssAutoCommit" class="switch-input" type="checkbox" checked />
@@ -1202,6 +1221,7 @@ function openScreenshotModal() {
         <label>${esc(t('screenshot.presetLabel'))}</label>
         <select id="scPreset">
           <option value="">${esc(t('screenshot.presetNone'))}</option>
+          <option value="batch">${esc(t('screenshot.presetBatch'))}</option>
           <option value="medis">${esc(t('screenshot.presetMedis'))}</option>
           <option value="omaq">${esc(t('screenshot.presetOmaQ'))}</option>
           <option value="rekan">${esc(t('screenshot.presetRekan'))}</option>
@@ -1240,55 +1260,170 @@ function openScreenshotModal() {
           </select>
         </div>
       </div>
-      <div class="field"><label>${esc(t('common.note'))}</label><input id="scNote" /></div>
+      <div class="grid grid-2">
+        <div class="field"><label>${esc(t('screenshot.refNoLabel'))}</label><input id="scRefNo" placeholder="REF12345" /></div>
+        <div class="field"><label>${esc(t('common.note'))}</label><input id="scNote" /></div>
+      </div>
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="scSaveBtn">${esc(t('screenshot.saveToAppAndSheet'))}</button>`,
     (modal) => {
       const drop = modal.querySelector('#ssDropzone');
       const fileInput = modal.querySelector('#ssFileInput');
       const statusEl = modal.querySelector('#ssStatus');
+      const batchWrap = modal.querySelector('#ssBatchWrap');
+      const batchSummary = modal.querySelector('#ssBatchSummary');
+      const batchList = modal.querySelector('#ssBatchList');
+      const dupPrompt = modal.querySelector('#ssDupPrompt');
+      const saveBtn = modal.querySelector('#scSaveBtn');
 
-      async function handleFile(file) {
-        if (!file) return;
-        statusEl.innerHTML = `<span class="chip amber">${esc(t('screenshot.parsing'))}</span>`;
-        let base64 = null;
-        try {
-          base64 = await readFileAsBase64(file);
-          const autoCommit = modal.querySelector('#ssAutoCommit').checked;
-          const res = await api('/api/parse-screenshot', {
+      function updateSaveBtn() {
+        if (batchItems.length > 0) {
+          const count = batchItems.filter((it) => it.checked).length;
+          saveBtn.textContent = t('screenshot.batchSaveBtn', { n: count });
+          saveBtn.disabled = count === 0;
+        } else {
+          saveBtn.textContent = t('screenshot.saveToAppAndSheet');
+          saveBtn.disabled = false;
+        }
+      }
+
+      function renderBatch() {
+        if (batchItems.length === 0) {
+          batchWrap.hidden = true;
+          updateSaveBtn();
+          return;
+        }
+        batchWrap.hidden = false;
+        const newCount = batchItems.filter((x) => x.dupStatus === 'new').length;
+        const dupCount = batchItems.filter((x) => x.dupStatus === 'exact').length;
+        const simCount = batchItems.filter((x) => x.dupStatus === 'similar').length;
+        batchSummary.textContent = t('screenshot.batchSummary', { total: batchItems.length, newCount, dupCount, simCount });
+        batchList.innerHTML = batchItems.map((it, idx) => {
+          const chipClass = it.dupStatus === 'exact' ? 'burgundy' : it.dupStatus === 'similar' ? 'amber' : 'sage';
+          const chipLabel = it.dupStatus === 'exact' ? t('screenshot.dupExact') : it.dupStatus === 'similar' ? t('screenshot.dupSimilar') : t('screenshot.dupNew');
+          const matchLine = it.matchedTx
+            ? `<div class="meta">${esc(t('screenshot.dupMatched', { merchant: it.matchedTx.merchant, date: it.matchedTx.date, amt: money(it.matchedTx.amount) }))}</div>`
+            : '';
+          return `
+            <label class="batch-row ${it.dupStatus === 'exact' ? 'dup-exact' : it.dupStatus === 'similar' ? 'dup-similar' : ''}">
+              <input type="checkbox" data-bidx="${idx}" ${it.checked ? 'checked' : ''} />
+              <div class="batch-row-main">
+                <div class="batch-row-top">
+                  <strong style="font-size:0.8125rem;">${esc(it.merchant)}</strong>
+                  <strong class="mono" style="font-size:0.8125rem;">${esc(money(it.amount))}</strong>
+                </div>
+                <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <span class="chip ${chipClass}">${esc(chipLabel)}</span>
+                  <span>${esc(it.date)} • ${esc(it.account)}${it.refNo ? ' • ' + esc(it.refNo) : ''}</span>
+                </div>
+                ${matchLine}
+              </div>
+            </label>
+          `;
+        }).join('');
+        batchList.querySelectorAll('[data-bidx]').forEach((cb) => cb.addEventListener('change', () => {
+          const idx = Number(cb.dataset.bidx);
+          if (batchItems[idx]) batchItems[idx].checked = cb.checked;
+          updateSaveBtn();
+        }));
+        updateSaveBtn();
+      }
+
+      function showSingleDuplicate(dup, rowPayload) {
+        pendingDupRow = rowPayload;
+        const isExact = dup.status === 'exact';
+        dupPrompt.hidden = false;
+        dupPrompt.className = `dup-prompt ${isExact ? 'exact' : ''}`;
+        dupPrompt.innerHTML = `
+          <div><strong>${esc(isExact ? t('screenshot.dupWarnExact') : t('screenshot.dupWarnSimilar'))}</strong></div>
+          <div class="meta">${esc(t('screenshot.dupMatched', { merchant: dup.matchedTx?.merchant || '', date: dup.matchedTx?.date || '', amt: money(dup.matchedTx?.amount || 0) }))}</div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm tap" id="dupSkipBtn">${esc(t('screenshot.skipBtn'))}</button>
+            <button type="button" class="btn btn-primary btn-sm tap" id="dupKeepBtn">${esc(t('screenshot.keepAnywayBtn'))}</button>
+          </div>
+        `;
+        dupPrompt.querySelector('#dupSkipBtn').addEventListener('click', () => {
+          pendingDupRow = null;
+          dupPrompt.hidden = true;
+          toast(t('screenshot.skippedDupToast'));
+        });
+        dupPrompt.querySelector('#dupKeepBtn').addEventListener('click', async () => {
+          if (!pendingDupRow) return;
+          const res = await api('/api/transactions', {
             method: 'POST',
-            body: JSON.stringify({
-              imageBase64: base64,
-              mimeType: file.type || 'image/jpeg',
-              filename: file.name,
-              autoCommit
-            })
+            body: JSON.stringify({ ...pendingDupRow, allowDuplicate: true })
           });
-          base64 = null;
-          fileInput.value = '';
-          if (!res.ok) { statusEl.innerHTML = `<span class="error-text">${esc(res.data.error || 'Parse failed')}</span>`; return; }
-          if (res.data.applied && res.data.state) {
+          if (res.ok) {
             state = res.data.state;
             modal.close();
             render();
             toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'));
-            return;
           }
-          const ex = res.data.ocr?.extracted || {};
-          if (ex.merchant) modal.querySelector('#scMerchant').value = ex.merchant;
-          if (ex.amount) modal.querySelector('#scAmount').value = ex.amount;
-          if (ex.date) modal.querySelector('#scDate').value = ex.date;
-          if (ex.category) modal.querySelector('#scCat').value = ex.category;
-          if (ex.account) modal.querySelector('#scAcc').value = ex.account;
-          if (ex.note) modal.querySelector('#scNote').value = ex.note;
-          statusEl.innerHTML = `
-            <span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>
-            ${res.data.ocr?.needsKeyNotice ? `<div class="meta" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
-          `;
+        });
+      }
+
+      async function handleParsePayload(payload) {
+        dupPrompt.hidden = true;
+        statusEl.innerHTML = `<span class="chip amber">${esc(t('screenshot.parsing'))}</span>`;
+        const res = await api('/api/parse-screenshot', { method: 'POST', body: JSON.stringify(payload) });
+        if (!res.ok) {
+          statusEl.innerHTML = `<span class="error-text">${esc(res.data.error || 'Parse failed')}</span>`;
+          return;
+        }
+        if (res.data.skippedDuplicate) {
+          batchItems = res.data.ocr?.items || [];
+          renderBatch();
+          statusEl.innerHTML = `<span class="chip burgundy">${esc(t('screenshot.skippedDupToast'))}</span>`;
+          return;
+        }
+        if (res.data.applied && res.data.state) {
+          state = res.data.state;
+          modal.close();
+          render();
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'));
+          return;
+        }
+
+        const parsedItems = res.data.ocr?.items || [];
+        if (parsedItems.length >= 2 || (parsedItems.length === 1 && parsedItems[0].dupStatus !== 'new')) {
+          batchItems = parsedItems;
+          renderBatch();
+          statusEl.innerHTML = `<span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>`;
+          return;
+        }
+
+        batchItems = [];
+        renderBatch();
+        const ex = parsedItems[0] || res.data.ocr?.extracted || {};
+        if (ex.merchant) modal.querySelector('#scMerchant').value = ex.merchant;
+        if (ex.amount) modal.querySelector('#scAmount').value = ex.amount;
+        if (ex.date) modal.querySelector('#scDate').value = ex.date;
+        if (ex.category) modal.querySelector('#scCat').value = ex.category;
+        if (ex.account) modal.querySelector('#scAcc').value = ex.account;
+        if (ex.refNo) modal.querySelector('#scRefNo').value = ex.refNo;
+        if (ex.note) modal.querySelector('#scNote').value = ex.note;
+        statusEl.innerHTML = `
+          <span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>
+          ${res.data.ocr?.needsKeyNotice ? `<div class="meta" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
+        `;
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        let base64 = null;
+        try {
+          base64 = await readFileAsBase64(file);
+          await handleParsePayload({
+            imageBase64: base64,
+            mimeType: file.type || 'image/jpeg',
+            filename: file.name,
+            autoCommit: modal.querySelector('#ssAutoCommit').checked
+          });
         } catch (err) {
+          statusEl.innerHTML = `<span class="error-text">${esc(err.message)}</span>`;
+        } finally {
           base64 = null;
           fileInput.value = '';
-          statusEl.innerHTML = `<span class="error-text">${esc(err.message)}</span>`;
         }
       }
 
@@ -1299,32 +1434,82 @@ function openScreenshotModal() {
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('dragover'); handleFile(e.dataTransfer?.files?.[0]); });
       fileInput.addEventListener('change', () => handleFile(fileInput.files?.[0]));
 
-      modal.querySelector('#scPreset').addEventListener('change', (e) => {
+      modal.querySelector('#ssParseTextBtn').addEventListener('click', async () => {
+        const text = modal.querySelector('#ssOcrText').value.trim();
+        if (!text) return;
+        await handleParsePayload({ ocrText: text, autoCommit: false });
+      });
+
+      modal.querySelector('#scPreset').addEventListener('change', async (e) => {
         const v = e.target.value;
+        batchItems = [];
+        renderBatch();
+        dupPrompt.hidden = true;
+        if (v === 'batch') {
+          const sample = '2026-12-16 Wahdah Farma BCA Rp 488.000\n2026-12-17 Apotek Wahdah BCA Rp 488.000\n2026-12-30 Kopi Kenangan BCA Rp 32.000';
+          modal.querySelector('#ssOcrText').value = sample;
+          await handleParsePayload({ ocrText: sample, autoCommit: false });
+          return;
+        }
         if (v === 'medis') { modal.querySelector('#scMerchant').value = 'Apotek Kimia Farma'; modal.querySelector('#scAmount').value = 150000; modal.querySelector('#scCat').value = 'Medis'; }
         if (v === 'omaq') { modal.querySelector('#scMerchant').value = 'Obat Oma Q'; modal.querySelector('#scAmount').value = 250000; modal.querySelector('#scCat').value = 'Obat Oma Q'; }
         if (v === 'rekan') { modal.querySelector('#scMerchant').value = 'Kado Rekan Kantor'; modal.querySelector('#scAmount').value = 100000; modal.querySelector('#scCat').value = 'Kado Rekan'; }
         if (v === 'cicilan') { modal.querySelector('#scMerchant').value = 'Shopee PayLater 3x'; modal.querySelector('#scAmount').value = 450000; modal.querySelector('#scCat').value = 'Cicilan Baru'; }
       });
 
-      modal.querySelector('#scSaveBtn').addEventListener('click', async () => {
+      saveBtn.addEventListener('click', async () => {
+        if (batchItems.length > 0) {
+          const selected = batchItems
+            .filter((it) => it.checked)
+            .map((it) => ({
+              date: it.date,
+              merchant: it.merchant,
+              amount: it.amount,
+              category: it.category,
+              account: it.account,
+              refNo: it.refNo || '',
+              note: it.note || '',
+              source: 'BatchOCR',
+              allowDuplicate: it.dupStatus !== 'new'
+            }));
+          if (selected.length === 0) return;
+          const res = await api('/api/transactions/batch', {
+            method: 'POST',
+            body: JSON.stringify({ items: selected })
+          });
+          if (res.ok) {
+            state = res.data.state;
+            modal.close();
+            render();
+            toast(t('screenshot.batchSavedToast', { added: res.data.addedCount, skipped: res.data.skippedCount }));
+          }
+          return;
+        }
+
         const merchant = modal.querySelector('#scMerchant').value.trim();
         const amount = Number(modal.querySelector('#scAmount').value) || 0;
         if (!merchant || amount <= 0) {
           statusEl.innerHTML = `<span class="error-text">${esc(t('common.merchant'))} & ${esc(t('common.amount'))}</span>`;
           return;
         }
+        const rowPayload = {
+          date: modal.querySelector('#scDate').value || todayIso(),
+          merchant,
+          amount,
+          category: modal.querySelector('#scCat').value,
+          account: modal.querySelector('#scAcc').value,
+          refNo: modal.querySelector('#scRefNo').value.trim(),
+          note: modal.querySelector('#scNote').value.trim(),
+          source: 'Screenshot'
+        };
         const res = await api('/api/transactions', {
           method: 'POST',
-          body: JSON.stringify({
-            date: modal.querySelector('#scDate').value || todayIso(),
-            merchant, amount,
-            category: modal.querySelector('#scCat').value,
-            account: modal.querySelector('#scAcc').value,
-            note: modal.querySelector('#scNote').value.trim(),
-            source: 'Screenshot'
-          })
+          body: JSON.stringify(rowPayload)
         });
+        if (!res.ok && res.data.duplicate) {
+          showSingleDuplicate(res.data.duplicate, rowPayload);
+          return;
+        }
         if (res.ok) {
           state = res.data.state;
           modal.close();

@@ -1106,6 +1106,47 @@ dialog::backdrop { background: var(--backdrop); }
 
 .error-text { color: var(--accent-text); font-size: 0.75rem; font-weight: 600; }
 
+/* Batch Duplicate Preview */
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.batch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+}
+.batch-row.dup-exact { opacity: 0.72; background: var(--surface-subtle); }
+.batch-row.dup-similar { border-color: var(--amber-border); background: var(--amber-soft); }
+.batch-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.batch-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.batch-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dup-prompt {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--amber-border);
+  background: var(--amber-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.dup-prompt.exact { border-color: var(--accent-border); background: var(--accent-soft); }
+
 /* Toast */
 .toast {
   position: fixed;
