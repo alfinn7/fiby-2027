@@ -1405,6 +1405,38 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 .card-mini-btn:hover { color: var(--ink); border-color: var(--border-strong); }
 
+/* Mandatory Monthly Budgets */
+.mb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+  min-width: 0;
+}
+.mb-row.is-funded { border-color: var(--sage-border); }
+.mb-left {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  flex: 1;
+}
+.mb-check {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--sage);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.mb-meta { min-width: 0; flex: 1; }
+.mb-title { font-size: 0.8125rem; font-weight: 600; display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.mb-right { display: flex; align-items: center; gap: 0.375rem; flex-shrink: 0; }
+
 /* Mobile Bottom Navigation */
 .bottom-nav {
   display: none;

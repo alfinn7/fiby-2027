@@ -1,6 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.7';
-import { API_BASE } from './config.js?v=4.7';
-import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.7';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.8';
+import { API_BASE } from './config.js?v=4.8';
+import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.8';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -152,6 +152,7 @@ const GAS_ACTION_MAP = {
   '/api/transactions/update': () => ({ action: 'updateTransaction' }),
   '/api/transactions/batch': () => ({ action: 'addBatch' }),
   '/api/guardrails': () => ({ action: 'updateGuardrails' }),
+  '/api/mandatory-budgets': () => ({ action: 'saveMandatoryBudgets' }),
   '/api/parse-screenshot': () => ({ action: 'parseScreenshot' }),
   '/api/apply-snapshot': () => ({ action: 'applySnapshot' }),
   '/api/reset': () => ({ action: 'resetBaseline' })
@@ -212,7 +213,7 @@ function readBootCache() {
     const raw = localStorage.getItem(BOOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.state && (parsed.state.dataRev || 0) < 6) return null;
+    if (parsed?.state && (parsed.state.dataRev || 0) < 7) return null;
     return parsed;
   } catch { return null; }
 }
@@ -390,6 +391,9 @@ function computeMetrics() {
     .filter((tx) => !['INTERNAL_TRANSFER', 'PASS_THROUGH', 'PASS_THROUGH_ESCROW', 'DEBT_PAYMENT'].includes(tx.ruleTag))
     .reduce((s, tx) => s + tx.amount, 0);
 
+  const mandatoryList = Array.isArray(state.mandatoryBudgets) ? state.mandatoryBudgets : [];
+  const mandatoryTotal = mandatoryList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const mandatoryPendingCount = mandatoryList.filter((x) => !x.funded).length;
   const noNewDebtDays = Math.max(0, Math.floor((Date.now() - new Date(state.guardrails.noNewDebtSince).getTime()) / 86400000));
   const actorName = authInfo.user?.displayName || 'Alfin';
   const unreadCount = state.notifications.filter((n) => !n.readBy?.includes(actorName)).length;
@@ -399,6 +403,7 @@ function computeMetrics() {
     minPayCC, monthlyInst, minMonthlyDebt, activeSubsMonthly, totalSubsMonthly, killSavingsMonthly,
     pendingReimburse, rekanGiftSpent, kidsGiftSpent, paidIncomeTotal, pipelineIncomeTotal,
     needsReviewIncomeCount, needsReviewIncomeTotal, reimburseTravelIncomeTotal,
+    mandatoryTotal, mandatoryPendingCount,
     realExpenseTotal, noNewDebtDays, unreadCount,
     opaBreached: state.accounts.bcaGross < state.accounts.opaEscrowLocked
   };
@@ -826,6 +831,7 @@ function renderOverview(m) {
           <div class="kpi-val">${esc(money(m.minMonthlyDebt))}</div>
           <div class="meta">${esc(t('overview.minPayCcShort'))} ${esc(moneyShort(m.minPayCC))} • HP ${esc(moneyShort(m.monthlyInst))}</div>
           <div class="meta">${esc(t('overview.subActiveLine', { active: moneyShort(m.activeSubsMonthly), saved: moneyShort(m.killSavingsMonthly) }))}</div>
+          ${m.mandatoryTotal > 0 ? `<div class="meta">${esc(t('overview.mandatoryLine', { total: moneyShort(m.mandatoryTotal), pending: m.mandatoryPendingCount }))}</div>` : ''}
         </div>
       </div>
     </div>
@@ -867,6 +873,40 @@ function renderOverview(m) {
     </div>
     <div class="grid grid-2">
       ${state.debts.map((d) => renderDebtCard(d, true)).join('')}
+    </div>
+
+    <div class="section-head">
+      <h2 class="section-title">${esc(t('mandatory.title'))}</h2>
+      <button type="button" class="btn btn-secondary btn-sm tap" data-action="add-mandatory">${esc(t('mandatory.addBtn'))}</button>
+    </div>
+    ${renderMandatoryList(m)}
+  `;
+}
+
+function renderMandatoryList(m) {
+  const list = Array.isArray(state.mandatoryBudgets) ? state.mandatoryBudgets : [];
+  if (list.length === 0) return `<div class="card meta">${esc(t('mandatory.empty'))}</div>`;
+  return `
+    <div class="meta">${esc(t('mandatory.totalSummary', { total: money(m.mandatoryTotal), pending: m.mandatoryPendingCount }))}</div>
+    <div class="list">
+      ${list.map((it) => `
+        <div class="mb-row ${it.funded ? 'is-funded' : ''}">
+          <div class="mb-left">
+            <input type="checkbox" class="mb-check" data-toggle-mb="${esc(it.id)}" ${it.funded ? 'checked' : ''} aria-label="${esc(it.name)}" />
+            <div class="mb-meta">
+              <div class="mb-title">
+                <span>${esc(it.name)}</span>
+                <span class="chip ${it.funded ? 'sage' : 'amber'}">${esc(it.funded ? t('mandatory.fundedChip') : t('mandatory.pendingChip'))}</span>
+              </div>
+              <div class="meta">${esc(t('mandatory.duePrefix', { day: it.dueDay || 1 }))}${it.note ? ` • ${esc(it.note)}` : ''}</div>
+            </div>
+          </div>
+          <div class="mb-right">
+            <strong class="mono" style="font-size:0.8125rem;">${esc(money(it.amount))}</strong>
+            <button type="button" class="icon-ghost tap" data-menu-mb="${esc(it.id)}" aria-label="${esc(it.name)}">${ICONS.dots}</button>
+          </div>
+        </div>
+      `).join('')}
     </div>
   `;
 }
@@ -1336,11 +1376,12 @@ function renderData() {
       </div>
 
       <div class="card">
-        <h2 class="section-title">${esc(t('data.guardrailsTitle'))}</h2>
-        <div class="meta">${esc(t('data.guardrailsDesc'))}</div>
-        <div class="meta">${esc(t('data.omaQBudgetLabel'))}: <strong>${esc(money(state.guardrails.omaQMonthlyBudget))}</strong></div>
-        <div class="meta">${esc(t('data.kidsGiftLabel'))}: <strong>${esc(money(state.guardrails.kidsGiftMonthlyBudget))}</strong></div>
-        <div><button class="btn btn-secondary btn-sm tap" data-action="edit-guardrails">${esc(t('data.editGuardrails'))}</button></div>
+        <div class="card-head">
+          <h2 class="section-title">${esc(t('mandatory.title'))}</h2>
+          <button type="button" class="btn btn-primary btn-sm tap" data-action="add-mandatory">${esc(t('mandatory.addBtn'))}</button>
+        </div>
+        ${renderMandatoryList(computeMetrics())}
+        <div><button class="btn btn-secondary btn-sm tap" data-action="edit-guardrails">${esc(t('mandatory.otherLimitsBtn'))}</button></div>
       </div>
 
       <div class="card">
@@ -1391,6 +1432,57 @@ function openEditBalancesModal() {
           modal.close();
           render();
           toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
+        }
+      }));
+    }
+  );
+}
+
+function openMandatoryBudgetModal(existing = null) {
+  const isEdit = Boolean(existing);
+  const item = existing || { id: '', name: '', amount: 0, dueDay: 1, funded: false, note: '' };
+  openModal(
+    isEdit ? t('mandatory.editTitle') : t('mandatory.addTitle'),
+    `
+      <div class="field"><label for="mbName">${esc(t('mandatory.nameLabel'))}</label><input id="mbName" value="${esc(item.name)}" placeholder="${esc(t('mandatory.namePlaceholder'))}" /></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="mbAmt">${esc(t('mandatory.amountLabel'))}</label><input id="mbAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(item.amount) || ''}" /></div>
+        <div class="field"><label for="mbDue">${esc(t('mandatory.dueDayLabel'))}</label><input id="mbDue" type="number" inputmode="numeric" min="1" max="31" value="${Number(item.dueDay) || 1}" /></div>
+      </div>
+      <label class="switch-row">
+        <span>${esc(t('mandatory.fundedLabel'))}</span>
+        <input id="mbFunded" class="switch-input" type="checkbox" ${item.funded ? 'checked' : ''} />
+      </label>
+      <div class="field"><label for="mbNote">${esc(t('common.note'))}</label><input id="mbNote" value="${esc(item.note || '')}" /></div>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveMbBtn">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#saveMbBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const name = modal.querySelector('#mbName').value.trim();
+        const amount = Math.max(0, Number(modal.querySelector('#mbAmt').value) || 0);
+        if (!name || amount <= 0) {
+          toast(`${t('mandatory.nameLabel')} & ${t('mandatory.amountLabel')}`, 'error');
+          return;
+        }
+        const dueDay = Math.max(1, Math.min(31, Number(modal.querySelector('#mbDue').value) || 1));
+        const funded = modal.querySelector('#mbFunded').checked;
+        const note = modal.querySelector('#mbNote').value.trim();
+        const cur = Array.isArray(state.mandatoryBudgets) ? [...state.mandatoryBudgets] : [];
+        if (isEdit) {
+          const idx = cur.findIndex((x) => x.id === item.id);
+          if (idx >= 0) cur[idx] = { ...cur[idx], name, amount, dueDay, funded, note };
+        } else {
+          cur.push({ id: `mb-${uid().slice(0, 8)}`, name, amount, dueDay, funded, note });
+        }
+        const res = await api('/api/mandatory-budgets', { method: 'POST', body: JSON.stringify({ items: cur }) });
+        if (res.ok) {
+          state = res.data.state;
+          modal.close();
+          render();
+          toast(t('common.saved'), 'success');
         } else {
           toast(res.data.error || 'Error', 'error');
         }
@@ -2285,6 +2377,53 @@ function bindViewEvents() {
   document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.goto)));
   document.querySelectorAll('[data-action="edit-balances"]').forEach((b) => b.addEventListener('click', openEditBalancesModal));
   document.querySelectorAll('[data-action="edit-guardrails"]').forEach((b) => b.addEventListener('click', openEditGuardrailsModal));
+  document.querySelectorAll('[data-action="add-mandatory"]').forEach((b) => b.addEventListener('click', () => openMandatoryBudgetModal(null)));
+
+  document.querySelectorAll('[data-toggle-mb]').forEach((cb) => cb.addEventListener('change', async () => {
+    const cur = Array.isArray(state.mandatoryBudgets) ? state.mandatoryBudgets.map((x) => ({ ...x })) : [];
+    const target = cur.find((x) => x.id === cb.dataset.toggleMb);
+    if (!target) return;
+    target.funded = cb.checked;
+    setSyncing(true);
+    const res = await api('/api/mandatory-budgets', { method: 'POST', body: JSON.stringify({ items: cur }) });
+    setSyncing(false);
+    if (res.ok) {
+      state = res.data.state;
+      render();
+      toast(t('common.saved'), 'success');
+    } else {
+      cb.checked = !cb.checked;
+      toast(res.data.error || 'Error', 'error');
+    }
+  }));
+
+  document.querySelectorAll('[data-menu-mb]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const list = Array.isArray(state.mandatoryBudgets) ? state.mandatoryBudgets : [];
+    const item = list.find((x) => x.id === btn.dataset.menuMb);
+    if (!item) return;
+    openPopoverAt(btn, `
+      <div class="pop-list">
+        <button type="button" class="pop-item" data-pop-mb-edit>${esc(t('common.edit'))}</button>
+        <button type="button" class="pop-item danger" data-pop-mb-del>${esc(t('common.delete'))}</button>
+      </div>
+    `);
+    document.querySelector('[data-pop-mb-edit]').addEventListener('click', () => { closePopover(); openMandatoryBudgetModal(item); });
+    document.querySelector('[data-pop-mb-del]').addEventListener('click', async () => {
+      closePopover();
+      const next = list.filter((x) => x.id !== item.id);
+      setSyncing(true);
+      const res = await api('/api/mandatory-budgets', { method: 'POST', body: JSON.stringify({ items: next }) });
+      setSyncing(false);
+      if (res.ok) {
+        state = res.data.state;
+        render();
+        toast(t('mandatory.deletedToast'), 'success');
+      } else {
+        toast(res.data.error || 'Error', 'error');
+      }
+    });
+  }));
   document.querySelectorAll('[data-action="screenshot-open"]').forEach((b) => b.addEventListener('click', openScreenshotModal));
   document.querySelectorAll('[data-action="add-income"]').forEach((b) => b.addEventListener('click', openAddIncomeModal));
   document.querySelectorAll('[data-action="add-sub"]').forEach((b) => b.addEventListener('click', openAddSubModal));
