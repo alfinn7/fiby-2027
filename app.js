@@ -1,9 +1,10 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.2';
-import { API_BASE } from './config.js?v=4.2';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.3';
+import { API_BASE } from './config.js?v=4.3';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
 const TOKEN_KEY = 'fiby_2027_session_token';
+const BOOT_CACHE_KEY = 'fiby_2027_boot_cache_v1';
 const GAS_MODE = Boolean(API_BASE);
 
 const ICONS = {
@@ -132,6 +133,7 @@ function setStoredToken(tok) {
 }
 
 const GAS_ACTION_MAP = {
+  '/api/boot': () => ({ action: 'boot' }),
   '/api/auth/me': () => ({ action: 'authMe' }),
   '/api/auth/check-email': () => ({ action: 'checkEmail' }),
   '/api/auth/login-password': () => ({ action: 'loginPassword' }),
@@ -195,6 +197,33 @@ async function api(path, options = {}) {
     renderRoot();
   }
   return { ok: res.ok, status: res.status, data };
+}
+
+function readBootCache() {
+  try {
+    const raw = localStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.state && (parsed.state.dataRev || 0) < 3) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function writeBootCache() {
+  try {
+    if (authInfo?.authenticated && state) {
+      localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ authInfo, state, ts: Date.now() }));
+    }
+  } catch {}
+}
+
+function clearBootCache() {
+  try { localStorage.removeItem(BOOT_CACHE_KEY); } catch {}
+}
+
+function setSyncing(flag) {
+  const chip = document.getElementById('syncChip');
+  if (chip) chip.hidden = !flag;
 }
 
 function toast(msg) {
@@ -678,10 +707,12 @@ function renderChrome(m) {
   `;
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     closeMobileDrawer();
+    clearBootCache();
     await api('/api/auth/logout', { method: 'POST' });
     setStoredToken('');
     authInfo.authenticated = false;
     authInfo.user = null;
+    state = null;
     loginStep = 'email';
     renderRoot();
   });
@@ -730,25 +761,27 @@ function renderOverview(m) {
         </div>
       </div>
 
-      <div class="card alert-border">
-        <div class="card-head">
-          <span class="card-label">${esc(t('overview.totalDebt'))}</span>
-          <span class="chip burgundy">${esc(t('overview.debtChip'))}</span>
+      <div class="grid-hero-sub">
+        <div class="card alert-border">
+          <div class="card-head">
+            <span class="card-label">${esc(t('overview.totalDebt'))}</span>
+            <span class="chip burgundy desktop-only">${esc(t('overview.debtChip'))}</span>
+          </div>
+          <div class="kpi-val">${esc(money(m.totalDebt))}</div>
+          <div class="meta">${esc(t('overview.ccShort'))} ${esc(moneyShort(m.totalCC))} • HP ${esc(moneyShort(m.totalInst))}</div>
+          <div class="bar-track"><div class="bar-fill" data-pct="${pctPaid.toFixed(2)}"></div></div>
+          <div class="meta">${esc(t('overview.paidOffProgress', { pct: pctPaid.toFixed(1), total: moneyShort(m.totalInitialDebt) }))}</div>
         </div>
-        <div class="kpi-val">${esc(money(m.totalDebt))}</div>
-        <div class="meta">${esc(t('overview.ccShort'))} ${esc(moneyShort(m.totalCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.totalInst))}</div>
-        <div class="bar-track"><div class="bar-fill" data-pct="${pctPaid.toFixed(2)}"></div></div>
-        <div class="meta">${esc(t('overview.paidOffProgress', { pct: pctPaid.toFixed(1), total: moneyShort(m.totalInitialDebt) }))}</div>
-      </div>
 
-      <div class="card">
-        <div class="card-head">
-          <span class="card-label">${esc(t('overview.monthlyRequired'))}</span>
-          <span class="chip amber">${esc(t('overview.dueDaysChip'))}</span>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-label">${esc(t('overview.monthlyRequired'))}</span>
+            <span class="chip amber desktop-only">${esc(t('overview.dueDaysChip'))}</span>
+          </div>
+          <div class="kpi-val">${esc(money(m.minMonthlyDebt))}</div>
+          <div class="meta">${esc(t('overview.minPayCcShort'))} ${esc(moneyShort(m.minPayCC))} • HP ${esc(moneyShort(m.monthlyInst))}</div>
+          <div class="meta">${esc(t('overview.subActiveLine', { active: moneyShort(m.activeSubsMonthly), saved: moneyShort(m.killSavingsMonthly) }))}</div>
         </div>
-        <div class="kpi-val">${esc(money(m.minMonthlyDebt))}</div>
-        <div class="meta">${esc(t('overview.minPayCcShort'))} ${esc(moneyShort(m.minPayCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.monthlyInst))}</div>
-        <div class="meta">${esc(t('overview.subActiveLine', { active: money(m.activeSubsMonthly), saved: money(m.killSavingsMonthly) }))}</div>
       </div>
     </div>
 
@@ -1796,6 +1829,7 @@ function animateBars() {
 
 function render() {
   if (!state) return;
+  writeBootCache();
   const m = computeMetrics();
   renderChrome(m);
   const el = document.getElementById('content');
@@ -1924,16 +1958,41 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 async function bootstrapSession() {
-  const me = await api('/api/auth/me');
-  if (me.ok) authInfo = me.data;
-  if (authInfo.authenticated) {
-    const st = await api('/api/state');
-    if (st.ok) {
-      state = st.data.state;
-      if (st.data.sheetUrl) authInfo.sheetUrl = st.data.sheetUrl;
-    }
+  // 1. Paint instantly from local cache (0ms wait!) — zero blank screen on open
+  const cached = readBootCache();
+  if (cached && cached.authInfo?.authenticated && cached.state && (!GAS_MODE || getStoredToken())) {
+    authInfo = cached.authInfo;
+    state = cached.state;
+    renderRoot();
+    setSyncing(true);
+  } else if (GAS_MODE && !getStoredToken()) {
+    // Unauthenticated cold visit: show login form IMMEDIATELY while slot status refreshes
+    renderRoot();
+    setSyncing(true);
   }
-  renderRoot();
+
+  // 2. Single combined round-trip (replaces sequential authMe -> getState)
+  const boot = await api('/api/boot');
+  setSyncing(false);
+  if (boot.ok) {
+    authInfo = {
+      authenticated: Boolean(boot.data.authenticated),
+      user: boot.data.user || null,
+      slots: boot.data.slots || authInfo.slots,
+      sheetUrl: boot.data.sheetUrl || '',
+      ocrConfigured: Boolean(boot.data.ocrConfigured)
+    };
+    if (authInfo.authenticated && boot.data.state) {
+      state = boot.data.state;
+      writeBootCache();
+    } else if (!authInfo.authenticated) {
+      clearBootCache();
+      state = null;
+    }
+    renderRoot();
+  } else if (!cached) {
+    renderRoot();
+  }
 }
 
 bootstrapSession();

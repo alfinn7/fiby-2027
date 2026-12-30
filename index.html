@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=4.2" />
+  <link rel="stylesheet" href="./styles.css?v=4.3" />
   <title>FIBY 2027</title>
 </head>
 <body>
@@ -74,6 +74,7 @@
         </div>
 
         <div class="topbar-right">
+          <span id="syncChip" class="sync-pill" hidden aria-live="polite">Sync…</span>
           <button id="screenshotBtn" class="btn btn-primary btn-sm desktop-only tap" type="button"></button>
           <button id="screenshotIconBtn" class="tb-icon-btn primary-icon mobile-only tap" type="button" aria-label="Scan struk"></button>
           <button id="bellBtn" class="tb-icon-btn tap" type="button" aria-label="Notifikasi">
@@ -93,6 +94,6 @@
   <dialog id="modal" closedby="any" aria-labelledby="modalTitle"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=4.2"></script>
+  <script type="module" src="./app.js?v=4.3"></script>
 </body>
 </html>

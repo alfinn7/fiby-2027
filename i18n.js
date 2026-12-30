@@ -251,7 +251,7 @@ export const STRINGS = {
       exportCsv: 'Unduh CSV',
       exportJson: 'Backup JSON',
       resetTitle: 'Reset baseline',
-      resetDesc: 'Kembalikan angka ke 22 Des 2026. Kunci akun dan password tidak berubah.',
+      resetDesc: 'Kembalikan angka ke 30 Des 2026. Kunci akun dan password tidak berubah.',
       resetBtn: 'Reset angka',
       pwaTitle: 'Install & auto-hapus foto iPhone',
       pwaDesc: 'iPhone Safari: Share → Add to Home Screen. Android Chrome: Install app. Untuk hapus screenshot dari iPhone Photos setelah masuk Sheet, pakai Apple Shortcut: Find Latest Screenshot → Extract Text from Image → POST /exec (action: shortcutLog) → Delete Photos.'
@@ -487,7 +487,7 @@ export const STRINGS = {
       exportCsv: 'Download CSV',
       exportJson: 'Backup JSON',
       resetTitle: 'Reset baseline',
-      resetDesc: 'Restore Dec 22, 2026 numbers. Account locks and passwords stay intact.',
+      resetDesc: 'Restore Dec 30, 2026 numbers. Account locks and passwords stay intact.',
       resetBtn: 'Reset numbers',
       pwaTitle: 'Install & iPhone photo auto-delete',
       pwaDesc: 'iPhone Safari: Share → Add to Home Screen. Android Chrome: Install app. To auto-delete screenshots from iPhone Photos after logging, use Apple Shortcut: Find Latest Screenshot → Extract Text from Image → POST /exec (action: shortcutLog) → Delete Photos.'

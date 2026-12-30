@@ -723,9 +723,21 @@ a { color: var(--accent-text); text-underline-offset: 3px; }
 /* Responsive Grids (3 states: phone -> tablet -> desktop) */
 .grid { display: grid; gap: 12px; }
 .grid-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-hero-sub { display: contents; }
 .grid-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.sync-pill {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
 
 /* Cards (Encore 12px radius, 16px pad, crisp 1px border) */
 .card {
@@ -1210,7 +1222,22 @@ dialog::backdrop { background: var(--backdrop); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Mobile (< 768px) — distinct designed layout */
+.row-top-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.row-amount {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Mobile (< 768px) — primary mobile-first design */
 @media (max-width: 767px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: inline-grid !important; }
@@ -1228,7 +1255,7 @@ dialog::backdrop { background: var(--backdrop); }
   .sb-collapse-btn { display: none; }
 
   .topbar {
-    --topbar-h: 52px;
+    --topbar-h: 50px;
     padding-left: max(12px, env(safe-area-inset-left));
     padding-right: max(12px, env(safe-area-inset-right));
   }
@@ -1236,21 +1263,25 @@ dialog::backdrop { background: var(--backdrop); }
   .tb-icon-btn { width: 40px; height: 40px; }
 
   .content {
-    padding: 12px max(12px, env(safe-area-inset-right)) calc(var(--bottomnav-h) + 28px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-    gap: 12px;
+    padding: 10px max(12px, env(safe-area-inset-right)) calc(var(--bottomnav-h) + 28px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 10px;
   }
 
-  .card { padding: 14px; }
-  .btn, .btn-sm { min-height: 40px; }
-  .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; /* prevents iOS zoom */ }
+  .card { padding: 12px 13px; gap: 6px; }
+  .card.hero-card { padding: 14px; }
+  .kpi-val { font-size: 1.25rem; }
+  .kpi-sm { font-size: 0.9375rem; }
+  .grid { gap: 10px; }
 
-  .row { flex-direction: column; align-items: stretch; gap: 10px; }
-  .row-right { justify-content: space-between; }
+  .btn, .btn-sm { min-height: 40px; }
+  .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
+
+  .row { padding: 11px 12px; flex-direction: column; align-items: stretch; gap: 6px; }
+  .row-right { justify-content: space-between; width: 100%; }
 
   .bottom-nav:not([hidden]) { display: grid; }
   .toast { bottom: calc(var(--bottomnav-h) + 16px + env(safe-area-inset-bottom)); }
 
-  /* Notification bottom-sheet on mobile (Encore pattern) */
   .popover.notif-sheet {
     top: auto !important;
     bottom: 0 !important;
@@ -1270,11 +1301,18 @@ dialog::backdrop { background: var(--backdrop); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Narrow Phone (< 640px) */
+/* Phone (< 640px) — compact dual-column summary fits above the fold */
 @media (max-width: 639px) {
-  .grid-hero, .grid-2, .grid-3 { grid-template-columns: 1fr; }
-  .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .grid-kpi .card { padding: 12px; }
+  .grid-hero { grid-template-columns: 1fr; }
+  .grid-hero-sub {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .grid-hero-sub .kpi-val { font-size: 0.975rem; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-kpi .card { padding: 11px 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
