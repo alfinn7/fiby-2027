@@ -1,12 +1,12 @@
-const CACHE_NAME = 'fiby-2027-v11';
+const CACHE_NAME = 'fiby-2027-v12';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4.6',
-  './i18n.js?v=4.6',
-  './config.js?v=4.6',
-  './sim.js?v=4.6',
-  './app.js?v=4.6',
+  './styles.css?v=4.7',
+  './i18n.js?v=4.7',
+  './config.js?v=4.7',
+  './sim.js?v=4.7',
+  './app.js?v=4.7',
   './manifest.json',
   './icon.svg',
   './icons/icon-180.png',

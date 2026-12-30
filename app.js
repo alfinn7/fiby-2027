@@ -1,6 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.6';
-import { API_BASE } from './config.js?v=4.6';
-import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.6';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.7';
+import { API_BASE } from './config.js?v=4.7';
+import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.7';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -56,6 +56,7 @@ let authInfo = {
 let state = null;
 let activeView = 'overview';
 let txFilter = 'all';
+let txVisibleLimit = 25;
 let notifFilter = 'all';
 let extraPayMonthly = 2700000;
 let simStrategy = 'bri4m';
@@ -148,7 +149,9 @@ const GAS_ACTION_MAP = {
   '/api/state': (m) => ({ action: m === 'PUT' ? 'saveState' : 'getState' }),
   '/api/balances': () => ({ action: 'updateBalances' }),
   '/api/transactions': () => ({ action: 'addTransaction' }),
+  '/api/transactions/update': () => ({ action: 'updateTransaction' }),
   '/api/transactions/batch': () => ({ action: 'addBatch' }),
+  '/api/guardrails': () => ({ action: 'updateGuardrails' }),
   '/api/parse-screenshot': () => ({ action: 'parseScreenshot' }),
   '/api/apply-snapshot': () => ({ action: 'applySnapshot' }),
   '/api/reset': () => ({ action: 'resetBaseline' })
@@ -231,12 +234,42 @@ function setSyncing(flag) {
   if (chip) chip.hidden = !flag;
 }
 
-function toast(msg) {
+function toast(msg, tone = 'default') {
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.classList.remove('is-success', 'is-error');
+  if (tone === 'success') {
+    el.classList.add('is-success');
+    el.innerHTML = `${ICONS.check}<span>${esc(msg)}</span>`;
+  } else if (tone === 'error') {
+    el.classList.add('is-error');
+    el.textContent = msg;
+  } else {
+    el.textContent = msg;
+  }
   el.classList.add('show');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function withBusyButton(btn, busyLabel, fn) {
+  if (!btn || btn.disabled) return;
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.classList.add('is-loading');
+  btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${esc(busyLabel)}</span>`;
+  setSyncing(true);
+  try {
+    return await fn();
+  } catch (err) {
+    toast(err?.message || 'Error', 'error');
+  } finally {
+    setSyncing(false);
+    if (btn.isConnected) {
+      btn.disabled = false;
+      btn.classList.remove('is-loading');
+      btn.innerHTML = origHtml;
+    }
+  }
 }
 
 // --- Popovers & Notification Sheet ---
@@ -693,9 +726,8 @@ function renderChrome(m) {
   }).join('');
   sideNav.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeView = btn.dataset.nav;
       closeMobileDrawer();
-      render();
+      switchView(btn.dataset.nav);
     });
   });
 
@@ -707,7 +739,7 @@ function renderChrome(m) {
     </button>
   `).join('');
   bottomNav.querySelectorAll('[data-bnav]').forEach((btn) => {
-    btn.addEventListener('click', () => { activeView = btn.dataset.bnav; render(); });
+    btn.addEventListener('click', () => switchView(btn.dataset.bnav));
   });
 
   const user = authInfo.user || { displayName: 'Alfin', email: '' };
@@ -800,9 +832,12 @@ function renderOverview(m) {
 
     <div class="grid grid-kpi">
       <div class="card">
-        <span class="card-label">${esc(t('overview.omaQTitle'))}</span>
-        <div class="kpi-sm">100%</div>
-        <div class="chip-row"><span class="chip sage">${esc(state.guardrails.omaQFunded ? t('overview.omaQFunded') : t('overview.omaQPending'))}</span></div>
+        <div class="card-head">
+          <span class="card-label">${esc(t('overview.omaQTitle'))}</span>
+          <button type="button" class="card-mini-btn tap" data-action="edit-guardrails">${esc(t('common.edit'))}</button>
+        </div>
+        <div class="kpi-sm">${esc(money(state.guardrails.omaQMonthlyBudget))}</div>
+        <div class="chip-row"><span class="chip ${state.guardrails.omaQFunded ? 'sage' : 'amber'}">${esc(state.guardrails.omaQFunded ? t('overview.omaQFunded') : t('overview.omaQPending'))}</span></div>
         <div class="meta">${esc(t('overview.omaQNote', { amt: money(state.guardrails.omaQMonthlyBudget) }))}</div>
       </div>
 
@@ -1180,7 +1215,7 @@ function renderExpenses(m) {
     </div>
 
     <div class="list">
-      ${filtered.map((tx) => `
+      ${filtered.slice(0, txVisibleLimit).map((tx) => `
         <div class="row">
           <div class="row-main">
             <div class="row-title">
@@ -1202,6 +1237,9 @@ function renderExpenses(m) {
           </div>
         </div>
       `).join('') || `<div class="card meta">${esc(t('expenses.empty'))}</div>`}
+      ${filtered.length > txVisibleLimit ? `
+        <button type="button" class="btn btn-secondary full tap" id="loadMoreTxBtn">${esc(t('expenses.loadMore', { n: filtered.length - txVisibleLimit }))}</button>
+      ` : ''}
     </div>
   `;
 }
@@ -1298,6 +1336,14 @@ function renderData() {
       </div>
 
       <div class="card">
+        <h2 class="section-title">${esc(t('data.guardrailsTitle'))}</h2>
+        <div class="meta">${esc(t('data.guardrailsDesc'))}</div>
+        <div class="meta">${esc(t('data.omaQBudgetLabel'))}: <strong>${esc(money(state.guardrails.omaQMonthlyBudget))}</strong></div>
+        <div class="meta">${esc(t('data.kidsGiftLabel'))}: <strong>${esc(money(state.guardrails.kidsGiftMonthlyBudget))}</strong></div>
+        <div><button class="btn btn-secondary btn-sm tap" data-action="edit-guardrails">${esc(t('data.editGuardrails'))}</button></div>
+      </div>
+
+      <div class="card">
         <h2 class="section-title">${esc(t('data.backupTitle'))}</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-secondary btn-sm tap" data-action="export-csv">${ICONS.download}<span>${esc(t('data.exportCsv'))}</span></button>
@@ -1330,7 +1376,8 @@ function openEditBalancesModal() {
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveBalBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
-      modal.querySelector('#saveBalBtn').addEventListener('click', async () => {
+      const btn = modal.querySelector('#saveBalBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const res = await api('/api/balances', {
           method: 'POST',
           body: JSON.stringify({
@@ -1343,9 +1390,157 @@ function openEditBalancesModal() {
           state = res.data.state;
           modal.close();
           render();
-          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'));
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
         }
-      });
+      }));
+    }
+  );
+}
+
+function openEditGuardrailsModal() {
+  const g = state.guardrails || {};
+  openModal(
+    t('data.guardrailsTitle'),
+    `
+      <div class="field"><label for="grOmaAmt">${esc(t('data.omaQBudgetLabel'))}</label><input id="grOmaAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.omaQMonthlyBudget) || 0}" /></div>
+      <label class="switch-row">
+        <span>${esc(t('data.omaQFundedLabel'))}</span>
+        <input id="grOmaFunded" class="switch-input" type="checkbox" ${g.omaQFunded ? 'checked' : ''} />
+      </label>
+      <div class="grid grid-2">
+        <div class="field"><label for="grKidsAmt">${esc(t('data.kidsGiftLabel'))}</label><input id="grKidsAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.kidsGiftMonthlyBudget) || 0}" /></div>
+        <div class="field"><label for="grRekanLim">${esc(t('data.rekanLimitLabel'))}</label><input id="grRekanLim" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.rekanGiftLimit) || 0}" /></div>
+      </div>
+      <div class="field"><label for="grStreak">${esc(t('data.streakDateLabel'))}</label><input id="grStreak" type="date" value="${esc(g.noNewDebtSince || '2026-12-01')}" /></div>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveGrBtn">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#saveGrBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const res = await api('/api/guardrails', {
+          method: 'POST',
+          body: JSON.stringify({
+            omaQMonthlyBudget: Math.max(0, Number(modal.querySelector('#grOmaAmt').value) || 0),
+            omaQFunded: modal.querySelector('#grOmaFunded').checked,
+            kidsGiftMonthlyBudget: Math.max(0, Number(modal.querySelector('#grKidsAmt').value) || 0),
+            rekanGiftLimit: Math.max(0, Number(modal.querySelector('#grRekanLim').value) || 0),
+            noNewDebtSince: modal.querySelector('#grStreak').value || '2026-12-01'
+          })
+        });
+        if (res.ok) {
+          state = res.data.state;
+          modal.close();
+          render();
+          toast(t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
+        }
+      }));
+    }
+  );
+}
+
+function openEditTxModal(tx) {
+  if (!tx) return;
+  const defaultAdjust = tx.source !== 'Baseline' && !['PASS_THROUGH', 'PASS_THROUGH_ESCROW', 'DEBT_PAYMENT'].includes(tx.ruleTag);
+  openModal(
+    t('expenses.editTxTitle'),
+    `
+      <div class="field"><label>${esc(t('common.merchant'))}</label><input id="etMerchant" value="${esc(tx.merchant)}" /></div>
+      <div class="grid grid-2">
+        <div class="field"><label>${esc(t('common.amount'))}</label><input id="etAmount" type="number" inputmode="decimal" step="0.01" min="0.01" value="${Number(tx.amount) || 0}" /></div>
+        <div class="field"><label>${esc(t('income.dateLabel'))}</label><input id="etDate" type="date" value="${esc(tx.date || todayIso())}" /></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="field">
+          <label>${esc(t('common.account'))}</label>
+          <select id="etAcc">
+            ${ALL_ACCOUNTS.concat(['Eksternal']).map((a) => `<option value="${esc(a)}" ${tx.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>${esc(t('common.category'))}</label>
+          <select id="etCat">
+            ${ALL_CATEGORIES.concat(['Pelunasan Utang', 'Rumah Tangga', 'Escrow', 'Titipan']).filter((v, i, arr) => arr.indexOf(v) === i).map((c) => `<option value="${esc(c)}" ${tx.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>${esc(t('common.note'))}</label><input id="etNote" value="${esc(tx.note || '')}" /></div>
+      <label class="switch-row">
+        <span>${esc(t('expenses.adjustBalanceLabel'))}</span>
+        <input id="etAdjustBal" class="switch-input" type="checkbox" ${defaultAdjust ? 'checked' : ''} />
+      </label>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveTxEditBtn">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#saveTxEditBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const merchant = modal.querySelector('#etMerchant').value.trim();
+        const amount = Number(modal.querySelector('#etAmount').value) || 0;
+        if (!merchant || amount <= 0) {
+          toast(`${t('common.merchant')} & ${t('common.amount')}`, 'error');
+          return;
+        }
+        const res = await api('/api/transactions/update', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: tx.id,
+            merchant,
+            amount,
+            date: modal.querySelector('#etDate').value || tx.date,
+            account: modal.querySelector('#etAcc').value,
+            category: modal.querySelector('#etCat').value,
+            note: modal.querySelector('#etNote').value.trim(),
+            adjustBalance: modal.querySelector('#etAdjustBal').checked
+          })
+        });
+        if (res.ok) {
+          state = res.data.state;
+          modal.close();
+          render();
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
+        }
+      }));
+    }
+  );
+}
+
+function openEditDebtModal(d) {
+  if (!d) return;
+  openModal(
+    d.name,
+    `
+      <div class="field"><label>${esc(t('debts.currentBalance'))}</label><input id="edBal" type="number" step="0.01" value="${d.balance}" /></div>
+      <div class="grid grid-2">
+        <div class="field"><label>${esc(d.type === 'cc' ? t('debts.minPayLabel') : t('debts.monthlyPlanLabel'))}</label><input id="edReq" type="number" step="1" value="${d.type === 'cc' ? (d.minPay || 0) : (d.monthly || 0)}" /></div>
+        <div class="field"><label>${esc(t('debts.dueDayLabel'))}</label><input id="edDueDay" type="number" min="1" max="31" value="${d.dueDay || 1}" /></div>
+      </div>
+      ${d.type === 'cc' ? `<div class="field"><label>${esc(t('debts.limitLabel'))}</label><input id="edLim" type="number" step="1" value="${d.limit || 0}" /></div>` : ''}
+      <div class="field"><label>${esc(t('common.note'))}</label><input id="edNote" value="${esc(d.note || '')}" /></div>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okEd">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#okEd');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        d.balance = Math.max(0, Number(modal.querySelector('#edBal').value) || 0);
+        const reqVal = Math.max(0, Number(modal.querySelector('#edReq').value) || 0);
+        if (d.type === 'cc') {
+          d.minPay = reqVal;
+          d.limit = Math.max(0, Number(modal.querySelector('#edLim').value) || 0);
+        } else {
+          d.monthly = reqVal;
+        }
+        d.dueDay = Math.max(1, Math.min(31, Number(modal.querySelector('#edDueDay').value) || 1));
+        d.note = modal.querySelector('#edNote').value.trim();
+        await persistFullState();
+        modal.close();
+        render();
+        toast(t('common.saved'), 'success');
+      }));
     }
   );
 }
@@ -1353,38 +1548,71 @@ function openEditBalancesModal() {
 function openPayDebtModal(debtId) {
   const d = state.debts.find((x) => x.id === debtId);
   if (!d) return;
-  const suggested = d.type === 'cc' ? d.minPay : d.monthly;
+  const suggested = d.type === 'cc' ? (d.minPay || 0) : d.monthly;
   openModal(
     t('debts.payModalTitle', { name: d.name }),
     `
       <div class="meta">${esc(t('debts.currentBalance'))} <strong>${esc(money(d.balance))}</strong></div>
-      <div class="field"><label>${esc(t('debts.payAmountLabel'))}</label><input id="payAmt" type="number" step="1" value="${suggested}" /></div>
+      <div class="field"><label for="payAmt">${esc(t('debts.payAmountLabel'))}</label><input id="payAmt" type="number" inputmode="numeric" step="1" value="${suggested}" /></div>
       <div class="field">
-        <label>${esc(t('debts.paySourceLabel'))}</label>
+        <label for="payFee">${esc(t('debts.payFeeLabel'))}</label>
+        <input id="payFee" type="number" inputmode="numeric" step="1" min="0" value="0" />
+        <div class="sim-presets">
+          ${[0, 2500, 5000, 6500].map((f) => `<button type="button" class="sim-chip tap ${f === 0 ? 'active' : ''}" data-fee-chip="${f}">${esc(money(f))}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label for="paySrc">${esc(t('debts.paySourceLabel'))}</label>
         <select id="paySrc">
           <option value="bcaGross">BCA Debit (${esc(money(Math.max(0, state.accounts.bcaGross - state.accounts.opaEscrowLocked)))})</option>
           <option value="mandiriDebit">Mandiri Debit (${esc(money(state.accounts.mandiriDebit))})</option>
           <option value="external">${esc(t('debts.paySourceExt'))}</option>
         </select>
       </div>
+      <div class="pay-summary-line" id="paySummaryLine"></div>
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="confirmPayBtn">${esc(t('debts.recordPay'))}</button>`,
     (modal) => {
-      modal.querySelector('#confirmPayBtn').addEventListener('click', async () => {
-        const amount = Math.max(0, Number(modal.querySelector('#payAmt').value) || 0);
-        const source = modal.querySelector('#paySrc').value;
-        if (!amount) return;
+      const amtIn = modal.querySelector('#payAmt');
+      const feeIn = modal.querySelector('#payFee');
+      const srcSel = modal.querySelector('#paySrc');
+      const sumLine = modal.querySelector('#paySummaryLine');
+      const btn = modal.querySelector('#confirmPayBtn');
+
+      function updatePaySummary() {
+        const amt = Math.max(0, Number(amtIn.value) || 0);
+        const fee = Math.max(0, Number(feeIn.value) || 0);
+        const total = srcSel.value === 'external' ? 0 : amt + fee;
+        sumLine.innerHTML = `<span>${esc(t('debts.payCardDrop'))}: <strong>${esc(money(amt))}</strong></span><span>${esc(t('debts.payDebitDrop'))}: <strong>${esc(money(total))}</strong></span>`;
+        modal.querySelectorAll('[data-fee-chip]').forEach((c) => c.classList.toggle('active', Number(c.dataset.feeChip) === fee));
+      }
+      amtIn.addEventListener('input', updatePaySummary);
+      feeIn.addEventListener('input', updatePaySummary);
+      srcSel.addEventListener('change', updatePaySummary);
+      modal.querySelectorAll('[data-fee-chip]').forEach((c) => c.addEventListener('click', () => {
+        feeIn.value = c.dataset.feeChip;
+        updatePaySummary();
+      }));
+      updatePaySummary();
+
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.processing'), async () => {
+        const amount = Math.max(0, Number(amtIn.value) || 0);
+        const adminFee = Math.max(0, Number(feeIn.value) || 0);
+        const source = srcSel.value;
+        if (!amount) { toast(t('debts.payAmountLabel'), 'error'); return; }
         const res = await api(`/api/debts/${encodeURIComponent(d.id)}/pay`, {
           method: 'POST',
-          body: JSON.stringify({ amount, source })
+          body: JSON.stringify({ amount, adminFee, source })
         });
         if (res.ok) {
           state = res.data.state;
           modal.close();
           render();
-          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'));
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
         }
-      });
+      }));
     }
   );
 }
@@ -1812,7 +2040,7 @@ function openScreenshotModal() {
         if (v === 'cicilan') { modal.querySelector('#scMerchant').value = 'Shopee PayLater 3x'; modal.querySelector('#scAmount').value = 450000; modal.querySelector('#scCat').value = 'Cicilan Baru'; }
       });
 
-      saveBtn.addEventListener('click', async () => {
+      saveBtn.addEventListener('click', () => withBusyButton(saveBtn, t('common.saving'), async () => {
         if (batchItems.length > 0) {
           const selected = batchItems
             .filter((it) => it.checked)
@@ -1837,7 +2065,9 @@ function openScreenshotModal() {
             state = res.data.state;
             modal.close();
             render();
-            toast(t('screenshot.batchSavedToast', { added: res.data.addedCount, skipped: res.data.skippedCount }));
+            toast(t('screenshot.batchSavedToast', { added: res.data.addedCount, skipped: res.data.skippedCount }), 'success');
+          } else {
+            toast(res.data.error || 'Error', 'error');
           }
           return;
         }
@@ -1870,9 +2100,11 @@ function openScreenshotModal() {
           state = res.data.state;
           modal.close();
           render();
-          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'));
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
         }
-      });
+      }));
     }
   );
 }
@@ -1910,7 +2142,8 @@ function openAddIncomeModal() {
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="incSaveBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
-      modal.querySelector('#incSaveBtn').addEventListener('click', async () => {
+      const btn = modal.querySelector('#incSaveBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const source = modal.querySelector('#incSrc').value.trim();
         const amount = Number(modal.querySelector('#incAmt').value) || 0;
         if (!source || amount <= 0) return;
@@ -1927,11 +2160,11 @@ function openAddIncomeModal() {
           title: `${status}: ${source}`, summary: `${owner} • ${money(amount)}`,
           ts: new Date().toISOString(), readBy: [owner]
         });
-        modal.close();
         await persistFullState();
+        modal.close();
         render();
-        toast(t('common.saved'));
-      });
+        toast(t('common.saved'), 'success');
+      }));
     }
   );
 }
@@ -1949,7 +2182,8 @@ function openAddSubModal() {
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="subSaveBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
-      modal.querySelector('#subSaveBtn').addEventListener('click', async () => {
+      const btn = modal.querySelector('#subSaveBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const name = modal.querySelector('#subName').value.trim();
         const amount = Number(modal.querySelector('#subAmt').value) || 0;
         if (!name || amount <= 0) return;
@@ -1959,11 +2193,11 @@ function openAddSubModal() {
           chargeDay: Number(modal.querySelector('#subDay').value) || 1,
           owner: authInfo.user?.displayName || 'Alfin', status: 'Keep', note: ''
         });
-        modal.close();
         await persistFullState();
+        modal.close();
         render();
-        toast(t('common.saved'));
-      });
+        toast(t('common.saved'), 'success');
+      }));
     }
   );
 }
@@ -2048,8 +2282,9 @@ function openBellPopover(anchor) {
 }
 
 function bindViewEvents() {
-  document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { activeView = b.dataset.goto; render(); }));
+  document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.goto)));
   document.querySelectorAll('[data-action="edit-balances"]').forEach((b) => b.addEventListener('click', openEditBalancesModal));
+  document.querySelectorAll('[data-action="edit-guardrails"]').forEach((b) => b.addEventListener('click', openEditGuardrailsModal));
   document.querySelectorAll('[data-action="screenshot-open"]').forEach((b) => b.addEventListener('click', openScreenshotModal));
   document.querySelectorAll('[data-action="add-income"]').forEach((b) => b.addEventListener('click', openAddIncomeModal));
   document.querySelectorAll('[data-action="add-sub"]').forEach((b) => b.addEventListener('click', openAddSubModal));
@@ -2060,10 +2295,13 @@ function bindViewEvents() {
       t('data.resetTitle'),
       `<div class="meta">${esc(t('data.resetDesc'))}</div>`,
       `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okReset">${esc(t('data.resetBtn'))}</button>`,
-      (modal) => modal.querySelector('#okReset').addEventListener('click', async () => {
-        const res = await api('/api/reset', { method: 'POST' });
-        if (res.ok) { state = res.data.state; modal.close(); render(); toast(t('common.saved')); }
-      })
+      (modal) => {
+        const btn = modal.querySelector('#okReset');
+        btn.addEventListener('click', () => withBusyButton(btn, t('common.processing'), async () => {
+          const res = await api('/api/reset', { method: 'POST' });
+          if (res.ok) { state = res.data.state; modal.close(); render(); toast(t('common.saved'), 'success'); }
+        }));
+      }
     );
   }));
 
@@ -2119,37 +2357,34 @@ function bindViewEvents() {
     openPopoverAt(btn, `
       <div class="pop-list">
         <button type="button" class="pop-item" data-pop-pay>${esc(t('debts.payBtn'))}</button>
-        <button type="button" class="pop-item" data-pop-edit>${esc(t('overview.editBalance'))}</button>
+        <button type="button" class="pop-item" data-pop-edit>${esc(t('debts.editDetail'))}</button>
       </div>
     `);
     document.querySelector('[data-pop-pay]').addEventListener('click', () => { closePopover(); openPayDebtModal(d.id); });
-    document.querySelector('[data-pop-edit]').addEventListener('click', () => {
-      closePopover();
-      openModal(
-        d.name,
-        `<div class="field"><label>${esc(t('debts.currentBalance'))}</label><input id="edBal" type="number" step="0.01" value="${d.balance}" /></div>`,
-        `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okEd">${esc(t('common.save'))}</button>`,
-        (modal) => modal.querySelector('#okEd').addEventListener('click', async () => {
-          d.balance = Math.max(0, Number(modal.querySelector('#edBal').value) || 0);
-          modal.close(); await persistFullState(); render(); toast(t('common.saved'));
-        })
-      );
-    });
+    document.querySelector('[data-pop-edit]').addEventListener('click', () => { closePopover(); openEditDebtModal(d); });
   }));
 
-  document.querySelectorAll('[data-tx-filter]').forEach((b) => b.addEventListener('click', () => { txFilter = b.dataset.txFilter; render(); }));
+  document.querySelectorAll('[data-tx-filter]').forEach((b) => b.addEventListener('click', () => {
+    txFilter = b.dataset.txFilter;
+    txVisibleLimit = 25;
+    render(false);
+  }));
+  const loadMoreBtn = document.getElementById('loadMoreTxBtn');
+  if (loadMoreBtn) loadMoreBtn.addEventListener('click', () => { txVisibleLimit += 25; render(false); });
 
   document.querySelectorAll('[data-menu-tx]').forEach((btn) => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const tx = state.transactions.find((x) => x.id === btn.dataset.menuTx);
     openPopoverAt(btn, `
       <div class="pop-list">
+        <button type="button" class="pop-item" data-pop-edit-tx>${esc(t('expenses.editTx'))}</button>
         <button type="button" class="pop-item" data-pop-oma>Obat Oma Q (100%)</button>
         <button type="button" class="pop-item" data-pop-claim>Proses CAR / Kantor</button>
         <button type="button" class="pop-item" data-pop-cair>Reimburse Cair</button>
         <button type="button" class="pop-item danger" data-pop-del>${esc(t('common.delete'))}</button>
       </div>
     `);
+    document.querySelector('[data-pop-edit-tx]').addEventListener('click', () => { closePopover(); openEditTxModal(tx); });
     document.querySelector('[data-pop-oma]').addEventListener('click', async () => { tx.ruleTag = 'PROTECTED_100%'; tx.reimburseStatus = 'N/A'; closePopover(); await persistFullState(); render(); });
     document.querySelector('[data-pop-claim]').addEventListener('click', async () => { tx.ruleTag = 'REIMBURSE_PENDING'; tx.reimburseStatus = 'Proses CAR/Kantor'; closePopover(); await persistFullState(); render(); });
     document.querySelector('[data-pop-cair]').addEventListener('click', async () => { tx.ruleTag = 'OK'; tx.reimburseStatus = 'Cair'; closePopover(); await persistFullState(); render(); });
@@ -2229,9 +2464,29 @@ function animateBars() {
   });
 }
 
-function render() {
+function switchView(viewId) {
+  if (!state || viewId === activeView) return;
+  activeView = viewId;
+  // Fast in-place tab switch: zero localStorage serialization, zero sidebar/bottomNav rebuild
+  document.getElementById('pageTitle').textContent = t(`nav.${activeView}`);
+  document.querySelectorAll('#sideNav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === activeView));
+  document.querySelectorAll('#bottomNav [data-bnav]').forEach((b) => b.classList.toggle('active', b.dataset.bnav === activeView));
+  const m = computeMetrics();
+  const el = document.getElementById('content');
+  if (activeView === 'overview') el.innerHTML = renderOverview(m);
+  else if (activeView === 'debts') el.innerHTML = renderDebts(m);
+  else if (activeView === 'income') el.innerHTML = renderIncome(m);
+  else if (activeView === 'expenses') el.innerHTML = renderExpenses(m);
+  else if (activeView === 'subs') el.innerHTML = renderSubs(m);
+  else if (activeView === 'data') el.innerHTML = renderData();
+  bindViewEvents();
+  animateBars();
+  if (window.scrollY > 0) window.scrollTo(0, 0);
+}
+
+function render(persistCache = true) {
   if (!state) return;
-  writeBootCache();
+  if (persistCache) writeBootCache();
   const m = computeMetrics();
   renderChrome(m);
   const el = document.getElementById('content');
