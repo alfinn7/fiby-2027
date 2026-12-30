@@ -1,5 +1,5 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.0';
-import { API_BASE } from './config.js?v=4.0';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.1';
+import { API_BASE } from './config.js?v=4.1';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -676,6 +676,7 @@ function renderChrome(m) {
     <button type="button" class="icon-ghost tap" id="logoutBtn" title="${esc(t('signOut'))}" aria-label="${esc(t('signOut'))}">${ICONS.logout}</button>
   `;
   document.getElementById('logoutBtn').addEventListener('click', async () => {
+    closeMobileDrawer();
     await api('/api/auth/logout', { method: 'POST' });
     setStoredToken('');
     authInfo.authenticated = false;
@@ -1681,6 +1682,9 @@ document.getElementById('mobileMenuBtn').addEventListener('click', () => {
 });
 document.getElementById('drawerCloseBtn').addEventListener('click', closeMobileDrawer);
 document.getElementById('drawerBackdrop').addEventListener('click', closeMobileDrawer);
+window.addEventListener('resize', () => {
+  if (window.innerWidth >= 768) closeMobileDrawer();
+});
 
 document.querySelectorAll('#sbLangSeg [data-lang-set]').forEach((b) => {
   b.addEventListener('click', () => {

@@ -253,7 +253,7 @@ a { color: var(--accent-text); text-underline-offset: 3px; }
 }
 .tap:active:not(:disabled) { transform: scale(0.96); }
 
-.mobile-only { display: none; }
+.mobile-only { display: none !important; }
 .desktop-only { display: inline-flex; }
 
 /* Buttons (Encore/Cloudflare 36px / 32px / 8px radius) */
@@ -1172,7 +1172,7 @@ dialog::backdrop { background: var(--backdrop); }
 /* Mobile (< 768px) — distinct designed layout */
 @media (max-width: 767px) {
   .desktop-only { display: none !important; }
-  .mobile-only { display: inline-grid; }
+  .mobile-only { display: inline-grid !important; }
 
   .sidebar {
     position: fixed;
