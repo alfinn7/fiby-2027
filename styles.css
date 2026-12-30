@@ -1187,6 +1187,7 @@ body:has(dialog[open]) { overflow: hidden; }
   border-color: var(--accent);
 }
 
+.money-input { font-variant-numeric: tabular-nums; }
 .error-text { color: var(--accent-text); font-size: 0.75rem; font-weight: 600; }
 
 /* Interactive Debt Simulator */

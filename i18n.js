@@ -41,6 +41,85 @@ export function formatCompactMoney(amount, lang = 'id') {
   return formatMoney(v, lang);
 }
 
+export function formatMoneyInput(value, lang = 'id', { allowDecimal = false } = {}) {
+  const thouSep = lang === 'en' ? ',' : '.';
+  const decSep = lang === 'en' ? '.' : ',';
+  if (value === null || value === undefined || value === '') return '';
+
+  // Numeric values format directly with locale separators
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value === 0) return value === 0 ? '0' : '';
+    const abs = Math.abs(value);
+    const hasDec = allowDecimal && Math.abs(abs % 1) > 0.0001;
+    const [intStr, fracStr] = (hasDec ? abs.toFixed(2).replace(/0+$/, '') : String(Math.round(abs))).split('.');
+    const intFmt = intStr.replace(/\B(?=(\d{3})+(?!\d))/g, thouSep);
+    return fracStr ? `${intFmt}${decSep}${fracStr}` : intFmt;
+  }
+
+  let s = String(value).replace(/^(?:rp\.?|idr)\s*/i, '').trim();
+  if (!s) return '';
+
+  let intPart = '';
+  let fracPart = '';
+  let hasTrailingDec = false;
+
+  if (allowDecimal) {
+    // Recognize user's decimal separator cleanly (either locale decSep or pasted opposite with 1-2 trailing digits)
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+    let splitIdx = -1;
+    if (decSep === ',' && lastComma > lastDot) splitIdx = lastComma;
+    else if (decSep === '.' && lastDot > lastComma) splitIdx = lastDot;
+    else if (lastDot > lastComma && /^\d{1,2}$/.test(s.slice(lastDot + 1))) splitIdx = lastDot;
+    else if (lastComma > lastDot && /^\d{1,2}$/.test(s.slice(lastComma + 1))) splitIdx = lastComma;
+
+    if (splitIdx >= 0) {
+      intPart = s.slice(0, splitIdx).replace(/\D/g, '');
+      fracPart = s.slice(splitIdx + 1).replace(/\D/g, '').slice(0, 2);
+      hasTrailingDec = fracPart.length === 0;
+    } else {
+      intPart = s.replace(/\D/g, '');
+    }
+  } else {
+    intPart = s.replace(/\D/g, '');
+  }
+
+  intPart = intPart.replace(/^0+(?=\d)/, '');
+  if (!intPart && !fracPart && !hasTrailingDec) return '';
+  if (!intPart && (fracPart || hasTrailingDec)) intPart = '0';
+  const intFmt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, thouSep);
+  if (hasTrailingDec) return `${intFmt}${decSep}`;
+  return fracPart ? `${intFmt}${decSep}${fracPart}` : intFmt;
+}
+
+export function parseMoneyInput(raw, lang = 'id') {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  let s = String(raw || '').replace(/^(?:rp\.?|idr)\s*/i, '').replace(/\s+/g, '').trim();
+  if (!s) return 0;
+
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    // Whichever appears last is the decimal separator
+    if (lastComma > lastDot) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    const after = s.slice(lastComma + 1);
+    s = /^\d{3}$/.test(after) && (lang === 'en' || s.indexOf(',') !== lastComma)
+      ? s.replace(/,/g, '')
+      : s.replace(/,/g, '.');
+  } else if (lastDot >= 0) {
+    const after = s.slice(lastDot + 1);
+    const dotCount = (s.match(/\./g) || []).length;
+    s = (dotCount > 1 || (/^\d{3}$/.test(after) && lang === 'id'))
+      ? s.replace(/\./g, '')
+      : s;
+  }
+
+  const val = Number(s.replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(val) ? val : 0;
+}
+
 export const STRINGS = {
   id: {
     brandSub: 'Keuangan rumah',

@@ -1,6 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.9';
-import { API_BASE } from './config.js?v=4.9';
-import { analyzeCreditCards, formatMonthOffset, recommendPaymentMethod, simulateDebtPayoff } from './sim.js?v=4.9';
+import { detectInitialLang, formatCompactMoney, formatMoney, formatMoneyInput, parseMoneyInput, saveLang, tr } from './i18n.js?v=4.10';
+import { API_BASE } from './config.js?v=4.10';
+import { analyzeCreditCards, formatMonthOffset, recommendPaymentMethod, simulateDebtPayoff } from './sim.js?v=4.10';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -327,6 +327,39 @@ function openPopoverAt(anchorEl, html, isNotif = false) {
   pop.style.top = `${top}px`;
 }
 
+const moneyVal = (v, dec = false) => (v === '' || v === null || v === undefined ? '' : formatMoneyInput(Number(v), lang, { allowDecimal: dec }));
+const parseAmt = (elOrVal) => parseMoneyInput(typeof elOrVal === 'string' ? elOrVal : elOrVal?.value, lang);
+
+function bindMoneyInputs(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-money-input]').forEach((el) => {
+    if (el.dataset.moneyBound === '1') return;
+    el.dataset.moneyBound = '1';
+    const allowDecimal = el.dataset.moneyInput === 'dec';
+    const decSep = lang === 'en' ? '.' : ',';
+    el.addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      const raw = el.value;
+      const caret = el.selectionStart ?? raw.length;
+      const leftRaw = raw.slice(0, caret);
+      const tokenCount = (leftRaw.match(/\d/g) || []).length + (allowDecimal && leftRaw.includes(decSep) ? 1 : 0);
+      const formatted = formatMoneyInput(raw, lang, { allowDecimal });
+      if (formatted === raw) return;
+      el.value = formatted;
+      if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
+        let seen = 0;
+        let pos = 0;
+        while (pos < formatted.length && seen < tokenCount) {
+          const ch = formatted[pos];
+          if (/\d/.test(ch) || (allowDecimal && ch === decSep)) seen += 1;
+          pos += 1;
+        }
+        el.setSelectionRange(pos, pos);
+      }
+    });
+  });
+}
+
 function openModal(title, bodyHtml, footHtml, onBind) {
   const modal = document.getElementById('modal');
   modal.innerHTML = `
@@ -338,6 +371,7 @@ function openModal(title, bodyHtml, footHtml, onBind) {
     <div class="modal-foot">${footHtml}</div>
   `;
   modal.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => modal.close()));
+  bindMoneyInputs(modal);
   if (onBind) onBind(modal);
   if (!modal.open) modal.showModal();
   modal.querySelector('#modalTitle')?.focus({ preventScroll: true });
@@ -1066,7 +1100,7 @@ function updateSimulatorDom() {
   const range = document.getElementById('extraRange');
   if (range && Number(range.value) !== extraPayMonthly) range.value = String(Math.min(15000000, extraPayMonthly));
   const numIn = document.getElementById('simAmountIn');
-  if (numIn && document.activeElement !== numIn) numIn.value = String(extraPayMonthly);
+  if (numIn && document.activeElement !== numIn) numIn.value = moneyVal(extraPayMonthly);
   document.querySelectorAll('[data-sim-preset]').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.simPreset) === extraPayMonthly);
   });
@@ -1132,7 +1166,7 @@ function renderDebts(m) {
       <div class="grid grid-2" style="align-items:end;">
         <div class="field">
           <label for="advAmountIn">${esc(t('debts.advisorCheckLabel'))}</label>
-          <input id="advAmountIn" type="number" inputmode="numeric" min="0" step="50000" value="${advisorAmount}" />
+          <input id="advAmountIn" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(advisorAmount))}" />
         </div>
         <label class="switch-row">
           <span>${esc(t('debts.advisorReimburseLabel'))}</span>
@@ -1157,7 +1191,7 @@ function renderDebts(m) {
       <div class="meta">${esc(t('debts.extraPrompt'))}</div>
       <div class="sim-stepper">
         <button type="button" class="btn btn-secondary btn-sm tap" id="simDecBtn">-500rb</button>
-        <input id="simAmountIn" class="sim-amount-input" type="number" inputmode="numeric" min="0" max="50000000" step="50000" value="${extraPayMonthly}" aria-label="Extra monthly payment" />
+        <input id="simAmountIn" class="sim-amount-input money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(extraPayMonthly))}" aria-label="Extra monthly payment" />
         <button type="button" class="btn btn-secondary btn-sm tap" id="simIncBtn">+500rb</button>
       </div>
 
@@ -1494,9 +1528,9 @@ function openEditBalancesModal() {
   openModal(
     t('overview.editBalance'),
     `
-      <div class="field"><label>${esc(t('overview.bcaGross'))}</label><input id="inBca" type="number" step="0.01" value="${state.accounts.bcaGross}" /></div>
-      <div class="field"><label>${esc(t('overview.opaLocked'))}</label><input id="inOpa" type="number" step="0.01" value="${state.accounts.opaEscrowLocked}" /></div>
-      <div class="field"><label>${esc(t('overview.mandiriDebit'))}</label><input id="inMandiri" type="number" step="0.01" value="${state.accounts.mandiriDebit}" /></div>
+      <div class="field"><label>${esc(t('overview.bcaGross'))}</label><input id="inBca" class="money-input" type="text" inputmode="decimal" data-money-input="dec" value="${esc(moneyVal(state.accounts.bcaGross, true))}" /></div>
+      <div class="field"><label>${esc(t('overview.opaLocked'))}</label><input id="inOpa" class="money-input" type="text" inputmode="decimal" data-money-input="dec" value="${esc(moneyVal(state.accounts.opaEscrowLocked, true))}" /></div>
+      <div class="field"><label>${esc(t('overview.mandiriDebit'))}</label><input id="inMandiri" class="money-input" type="text" inputmode="decimal" data-money-input="dec" value="${esc(moneyVal(state.accounts.mandiriDebit, true))}" /></div>
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveBalBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
@@ -1505,9 +1539,9 @@ function openEditBalancesModal() {
         const res = await api('/api/balances', {
           method: 'POST',
           body: JSON.stringify({
-            bcaGross: Number(modal.querySelector('#inBca').value) || 0,
-            opaEscrowLocked: Number(modal.querySelector('#inOpa').value) || 0,
-            mandiriDebit: Number(modal.querySelector('#inMandiri').value) || 0
+            bcaGross: Math.max(0, parseAmt(modal.querySelector('#inBca'))),
+            opaEscrowLocked: Math.max(0, parseAmt(modal.querySelector('#inOpa'))),
+            mandiriDebit: Math.max(0, parseAmt(modal.querySelector('#inMandiri')))
           })
         });
         if (res.ok) {
@@ -1531,7 +1565,7 @@ function openMandatoryBudgetModal(existing = null) {
     `
       <div class="field"><label for="mbName">${esc(t('mandatory.nameLabel'))}</label><input id="mbName" value="${esc(item.name)}" placeholder="${esc(t('mandatory.namePlaceholder'))}" /></div>
       <div class="grid grid-2">
-        <div class="field"><label for="mbAmt">${esc(t('mandatory.amountLabel'))}</label><input id="mbAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(item.amount) || ''}" /></div>
+        <div class="field"><label for="mbAmt">${esc(t('mandatory.amountLabel'))}</label><input id="mbAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(Number(item.amount) > 0 ? moneyVal(item.amount) : '')}" /></div>
         <div class="field"><label for="mbDue">${esc(t('mandatory.dueDayLabel'))}</label><input id="mbDue" type="number" inputmode="numeric" min="1" max="31" value="${Number(item.dueDay) || 1}" /></div>
       </div>
       <label class="switch-row">
@@ -1545,7 +1579,7 @@ function openMandatoryBudgetModal(existing = null) {
       const btn = modal.querySelector('#saveMbBtn');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const name = modal.querySelector('#mbName').value.trim();
-        const amount = Math.max(0, Number(modal.querySelector('#mbAmt').value) || 0);
+        const amount = Math.max(0, parseAmt(modal.querySelector('#mbAmt')));
         if (!name || amount <= 0) {
           toast(`${t('mandatory.nameLabel')} & ${t('mandatory.amountLabel')}`, 'error');
           return;
@@ -1579,14 +1613,14 @@ function openEditGuardrailsModal() {
   openModal(
     t('data.guardrailsTitle'),
     `
-      <div class="field"><label for="grOmaAmt">${esc(t('data.omaQBudgetLabel'))}</label><input id="grOmaAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.omaQMonthlyBudget) || 0}" /></div>
+      <div class="field"><label for="grOmaAmt">${esc(t('data.omaQBudgetLabel'))}</label><input id="grOmaAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(g.omaQMonthlyBudget || 0))}" /></div>
       <label class="switch-row">
         <span>${esc(t('data.omaQFundedLabel'))}</span>
         <input id="grOmaFunded" class="switch-input" type="checkbox" ${g.omaQFunded ? 'checked' : ''} />
       </label>
       <div class="grid grid-2">
-        <div class="field"><label for="grKidsAmt">${esc(t('data.kidsGiftLabel'))}</label><input id="grKidsAmt" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.kidsGiftMonthlyBudget) || 0}" /></div>
-        <div class="field"><label for="grRekanLim">${esc(t('data.rekanLimitLabel'))}</label><input id="grRekanLim" type="number" inputmode="numeric" min="0" step="10000" value="${Number(g.rekanGiftLimit) || 0}" /></div>
+        <div class="field"><label for="grKidsAmt">${esc(t('data.kidsGiftLabel'))}</label><input id="grKidsAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(g.kidsGiftMonthlyBudget || 0))}" /></div>
+        <div class="field"><label for="grRekanLim">${esc(t('data.rekanLimitLabel'))}</label><input id="grRekanLim" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(g.rekanGiftLimit || 0))}" /></div>
       </div>
       <div class="field"><label for="grStreak">${esc(t('data.streakDateLabel'))}</label><input id="grStreak" type="date" value="${esc(g.noNewDebtSince || '2026-12-01')}" /></div>
     `,
@@ -1597,10 +1631,10 @@ function openEditGuardrailsModal() {
         const res = await api('/api/guardrails', {
           method: 'POST',
           body: JSON.stringify({
-            omaQMonthlyBudget: Math.max(0, Number(modal.querySelector('#grOmaAmt').value) || 0),
+            omaQMonthlyBudget: Math.max(0, parseAmt(modal.querySelector('#grOmaAmt'))),
             omaQFunded: modal.querySelector('#grOmaFunded').checked,
-            kidsGiftMonthlyBudget: Math.max(0, Number(modal.querySelector('#grKidsAmt').value) || 0),
-            rekanGiftLimit: Math.max(0, Number(modal.querySelector('#grRekanLim').value) || 0),
+            kidsGiftMonthlyBudget: Math.max(0, parseAmt(modal.querySelector('#grKidsAmt'))),
+            rekanGiftLimit: Math.max(0, parseAmt(modal.querySelector('#grRekanLim'))),
             noNewDebtSince: modal.querySelector('#grStreak').value || '2026-12-01'
           })
         });
@@ -1625,7 +1659,7 @@ function openEditTxModal(tx) {
     `
       <div class="field"><label>${esc(t('common.merchant'))}</label><input id="etMerchant" value="${esc(tx.merchant)}" /></div>
       <div class="grid grid-2">
-        <div class="field"><label>${esc(t('common.amount'))}</label><input id="etAmount" type="number" inputmode="decimal" step="0.01" min="0.01" value="${Number(tx.amount) || 0}" /></div>
+        <div class="field"><label>${esc(t('common.amount'))}</label><input id="etAmount" class="money-input" type="text" inputmode="decimal" data-money-input="dec" value="${esc(moneyVal(tx.amount || 0, true))}" /></div>
         <div class="field"><label>${esc(t('income.dateLabel'))}</label><input id="etDate" type="date" value="${esc(tx.date || todayIso())}" /></div>
       </div>
       <div class="grid grid-2">
@@ -1653,7 +1687,7 @@ function openEditTxModal(tx) {
       const btn = modal.querySelector('#saveTxEditBtn');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const merchant = modal.querySelector('#etMerchant').value.trim();
-        const amount = Number(modal.querySelector('#etAmount').value) || 0;
+        const amount = Math.max(0, parseAmt(modal.querySelector('#etAmount')));
         if (!merchant || amount <= 0) {
           toast(`${t('common.merchant')} & ${t('common.amount')}`, 'error');
           return;
@@ -1689,23 +1723,23 @@ function openEditDebtModal(d) {
   openModal(
     d.name,
     `
-      <div class="field"><label>${esc(t('debts.currentBalance'))}</label><input id="edBal" type="number" step="0.01" value="${d.balance}" /></div>
+      <div class="field"><label>${esc(t('debts.currentBalance'))}</label><input id="edBal" class="money-input" type="text" inputmode="decimal" data-money-input="dec" value="${esc(moneyVal(d.balance, true))}" /></div>
       <div class="grid grid-2">
-        <div class="field"><label>${esc(d.type === 'cc' ? t('debts.minPayLabel') : t('debts.monthlyPlanLabel'))}</label><input id="edReq" type="number" step="1" value="${d.type === 'cc' ? (d.minPay || 0) : (d.monthly || 0)}" /></div>
+        <div class="field"><label>${esc(d.type === 'cc' ? t('debts.minPayLabel') : t('debts.monthlyPlanLabel'))}</label><input id="edReq" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(d.type === 'cc' ? (d.minPay || 0) : (d.monthly || 0)))}" /></div>
         <div class="field"><label>${esc(t('debts.dueDayLabel'))}</label><input id="edDueDay" type="number" min="1" max="31" value="${d.dueDay || 1}" /></div>
       </div>
-      ${d.type === 'cc' ? `<div class="field"><label>${esc(t('debts.limitLabel'))}</label><input id="edLim" type="number" step="1" value="${d.limit || 0}" /></div>` : ''}
+      ${d.type === 'cc' ? `<div class="field"><label>${esc(t('debts.limitLabel'))}</label><input id="edLim" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(d.limit || 0))}" /></div>` : ''}
       <div class="field"><label>${esc(t('common.note'))}</label><input id="edNote" value="${esc(d.note || '')}" /></div>
     `,
     `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okEd">${esc(t('common.save'))}</button>`,
     (modal) => {
       const btn = modal.querySelector('#okEd');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
-        d.balance = Math.max(0, Number(modal.querySelector('#edBal').value) || 0);
-        const reqVal = Math.max(0, Number(modal.querySelector('#edReq').value) || 0);
+        d.balance = Math.max(0, parseAmt(modal.querySelector('#edBal')));
+        const reqVal = Math.max(0, parseAmt(modal.querySelector('#edReq')));
         if (d.type === 'cc') {
           d.minPay = reqVal;
-          d.limit = Math.max(0, Number(modal.querySelector('#edLim').value) || 0);
+          d.limit = Math.max(0, parseAmt(modal.querySelector('#edLim')));
         } else {
           d.monthly = reqVal;
         }
@@ -1728,10 +1762,10 @@ function openPayDebtModal(debtId) {
     t('debts.payModalTitle', { name: d.name }),
     `
       <div class="meta">${esc(t('debts.currentBalance'))} <strong>${esc(money(d.balance))}</strong></div>
-      <div class="field"><label for="payAmt">${esc(t('debts.payAmountLabel'))}</label><input id="payAmt" type="number" inputmode="numeric" step="1" value="${suggested}" /></div>
+      <div class="field"><label for="payAmt">${esc(t('debts.payAmountLabel'))}</label><input id="payAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(suggested))}" /></div>
       <div class="field">
         <label for="payFee">${esc(t('debts.payFeeLabel'))}</label>
-        <input id="payFee" type="number" inputmode="numeric" step="1" min="0" value="0" />
+        <input id="payFee" class="money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(0))}" />
         <div class="sim-presets">
           ${[0, 2500, 5000, 6500].map((f) => `<button type="button" class="sim-chip tap ${f === 0 ? 'active' : ''}" data-fee-chip="${f}">${esc(money(f))}</button>`).join('')}
         </div>
@@ -1755,8 +1789,8 @@ function openPayDebtModal(debtId) {
       const btn = modal.querySelector('#confirmPayBtn');
 
       function updatePaySummary() {
-        const amt = Math.max(0, Number(amtIn.value) || 0);
-        const fee = Math.max(0, Number(feeIn.value) || 0);
+        const amt = Math.max(0, parseAmt(amtIn));
+        const fee = Math.max(0, parseAmt(feeIn));
         const total = srcSel.value === 'external' ? 0 : amt + fee;
         sumLine.innerHTML = `<span>${esc(t('debts.payCardDrop'))}: <strong>${esc(money(amt))}</strong></span><span>${esc(t('debts.payDebitDrop'))}: <strong>${esc(money(total))}</strong></span>`;
         modal.querySelectorAll('[data-fee-chip]').forEach((c) => c.classList.toggle('active', Number(c.dataset.feeChip) === fee));
@@ -1765,14 +1799,14 @@ function openPayDebtModal(debtId) {
       feeIn.addEventListener('input', updatePaySummary);
       srcSel.addEventListener('change', updatePaySummary);
       modal.querySelectorAll('[data-fee-chip]').forEach((c) => c.addEventListener('click', () => {
-        feeIn.value = c.dataset.feeChip;
+        feeIn.value = moneyVal(Number(c.dataset.feeChip) || 0);
         updatePaySummary();
       }));
       updatePaySummary();
 
       btn.addEventListener('click', () => withBusyButton(btn, t('common.processing'), async () => {
-        const amount = Math.max(0, Number(amtIn.value) || 0);
-        const adminFee = Math.max(0, Number(feeIn.value) || 0);
+        const amount = Math.max(0, parseAmt(amtIn));
+        const adminFee = Math.max(0, parseAmt(feeIn));
         const source = srcSel.value;
         if (!amount) { toast(t('debts.payAmountLabel'), 'error'); return; }
         const res = await api(`/api/debts/${encodeURIComponent(d.id)}/pay`, {
@@ -1892,7 +1926,7 @@ function openScreenshotModal() {
 
       <div class="field"><label>${esc(t('common.merchant'))}</label><input id="scMerchant" placeholder="Wahdah Farma" /></div>
       <div class="grid grid-2">
-        <div class="field"><label>${esc(t('common.amount'))}</label><input id="scAmount" type="number" min="1" placeholder="150000" /></div>
+        <div class="field"><label>${esc(t('common.amount'))}</label><input id="scAmount" class="money-input" type="text" inputmode="numeric" data-money-input="int" placeholder="${esc(moneyVal(150000))}" /></div>
         <div class="field"><label>${esc(t('income.dateLabel'))}</label><input id="scDate" type="date" value="${todayIso()}" /></div>
       </div>
       <div class="grid grid-2">
@@ -2003,7 +2037,7 @@ function openScreenshotModal() {
                 </div>
                 <div class="review-edit-grid">
                   <input class="span-2" type="text" data-bfield="merchant" data-ridx="${idx}" value="${esc(it.merchant)}" aria-label="Merchant" />
-                  <input type="number" inputmode="numeric" data-bfield="amount" data-ridx="${idx}" value="${Number(it.amount) || 0}" aria-label="Amount" />
+                  <input class="money-input" type="text" inputmode="numeric" data-money-input="int" data-bfield="amount" data-ridx="${idx}" value="${esc(moneyVal(it.amount || 0))}" aria-label="Amount" />
                   <input type="date" data-bfield="date" data-ridx="${idx}" value="${esc(it.date)}" aria-label="Date" />
                   <select data-bfield="account" data-ridx="${idx}" aria-label="Account">
                     ${ALL_ACCOUNTS.map((a) => `<option value="${esc(a)}" ${it.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
@@ -2031,7 +2065,7 @@ function openScreenshotModal() {
           const idx = Number(inp.dataset.ridx);
           const f = inp.dataset.bfield;
           if (!batchItems[idx]) return;
-          batchItems[idx][f] = f === 'amount' ? Math.max(0, Number(inp.value) || 0) : inp.value;
+          batchItems[idx][f] = f === 'amount' ? Math.max(0, parseAmt(inp)) : inp.value;
           if (batchItems[idx].needsReview && batchItems[idx].dupStatus === 'new') {
             batchItems[idx].checked = true;
             const cb = batchList.querySelector(`[data-bidx="${idx}"]`);
@@ -2039,6 +2073,7 @@ function openScreenshotModal() {
             updateSaveBtn();
           }
         }));
+        bindMoneyInputs(batchList);
         updateSaveBtn();
       }
 
@@ -2129,7 +2164,7 @@ function openScreenshotModal() {
         renderBatch();
         const ex = parsedItems[0] || ocr.extracted || {};
         if (ex.merchant) modal.querySelector('#scMerchant').value = ex.merchant;
-        if (ex.amount) modal.querySelector('#scAmount').value = ex.amount;
+        if (ex.amount) modal.querySelector('#scAmount').value = moneyVal(ex.amount);
         if (ex.date) modal.querySelector('#scDate').value = ex.date;
         if (ex.category) modal.querySelector('#scCat').value = ex.category;
         if (ex.account) modal.querySelector('#scAcc').value = ex.account;
@@ -2209,10 +2244,10 @@ function openScreenshotModal() {
           await handleParsePayload({ ocrText: sample, autoCommit: false });
           return;
         }
-        if (v === 'medis') { modal.querySelector('#scMerchant').value = 'Apotek Kimia Farma'; modal.querySelector('#scAmount').value = 150000; modal.querySelector('#scCat').value = 'Medis'; }
-        if (v === 'omaq') { modal.querySelector('#scMerchant').value = 'Obat Oma Q'; modal.querySelector('#scAmount').value = 250000; modal.querySelector('#scCat').value = 'Obat Oma Q'; }
-        if (v === 'rekan') { modal.querySelector('#scMerchant').value = 'Kado Rekan Kantor'; modal.querySelector('#scAmount').value = 100000; modal.querySelector('#scCat').value = 'Kado Rekan'; }
-        if (v === 'cicilan') { modal.querySelector('#scMerchant').value = 'Shopee PayLater 3x'; modal.querySelector('#scAmount').value = 450000; modal.querySelector('#scCat').value = 'Cicilan Baru'; }
+        if (v === 'medis') { modal.querySelector('#scMerchant').value = 'Apotek Kimia Farma'; modal.querySelector('#scAmount').value = moneyVal(150000); modal.querySelector('#scCat').value = 'Medis'; }
+        if (v === 'omaq') { modal.querySelector('#scMerchant').value = 'Obat Oma Q'; modal.querySelector('#scAmount').value = moneyVal(250000); modal.querySelector('#scCat').value = 'Obat Oma Q'; }
+        if (v === 'rekan') { modal.querySelector('#scMerchant').value = 'Kado Rekan Kantor'; modal.querySelector('#scAmount').value = moneyVal(100000); modal.querySelector('#scCat').value = 'Kado Rekan'; }
+        if (v === 'cicilan') { modal.querySelector('#scMerchant').value = 'Shopee PayLater 3x'; modal.querySelector('#scAmount').value = moneyVal(450000); modal.querySelector('#scCat').value = 'Cicilan Baru'; }
       });
 
       saveBtn.addEventListener('click', () => withBusyButton(saveBtn, t('common.saving'), async () => {
@@ -2248,7 +2283,7 @@ function openScreenshotModal() {
         }
 
         const merchant = modal.querySelector('#scMerchant').value.trim();
-        const amount = Number(modal.querySelector('#scAmount').value) || 0;
+        const amount = Math.max(0, parseAmt(modal.querySelector('#scAmount')));
         if (!merchant || amount <= 0) {
           statusEl.innerHTML = `<span class="error-text">${esc(t('common.merchant'))} & ${esc(t('common.amount'))}</span>`;
           return;
@@ -2295,7 +2330,7 @@ function openAddExpenseModal() {
     `
       <div class="field"><label for="aeMerchant">${esc(t('common.merchant'))}</label><input id="aeMerchant" placeholder="Apotek / Merchant" /></div>
       <div class="grid grid-2">
-        <div class="field"><label for="aeAmount">${esc(t('common.amount'))}</label><input id="aeAmount" type="number" inputmode="decimal" min="1" step="1" /></div>
+        <div class="field"><label for="aeAmount">${esc(t('common.amount'))}</label><input id="aeAmount" class="money-input" type="text" inputmode="decimal" data-money-input="dec" placeholder="${esc(moneyVal(150000))}" /></div>
         <div class="field"><label for="aeDate">${esc(t('income.dateLabel'))}</label><input id="aeDate" type="date" value="${todayIso()}" /></div>
       </div>
       <div class="grid grid-2">
@@ -2323,7 +2358,7 @@ function openAddExpenseModal() {
       const btn = modal.querySelector('#aeSaveBtn');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const merchant = modal.querySelector('#aeMerchant').value.trim();
-        const amount = Number(modal.querySelector('#aeAmount').value) || 0;
+        const amount = Math.max(0, parseAmt(modal.querySelector('#aeAmount')));
         if (!merchant || amount <= 0) {
           toast(`${t('common.merchant')} & ${t('common.amount')}`, 'error');
           return;
@@ -2466,7 +2501,7 @@ function openAddIncomeModal() {
     `
       <div class="field"><label>${esc(t('income.sourceLabel'))}</label><input id="incSrc" placeholder="${esc(t('income.sourcePlaceholder'))}" /></div>
       <div class="grid grid-2">
-        <div class="field"><label>${esc(t('income.amountLabel'))}</label><input id="incAmt" type="number" min="1" /></div>
+        <div class="field"><label>${esc(t('income.amountLabel'))}</label><input id="incAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" placeholder="${esc(moneyVal(500000))}" /></div>
         <div class="field"><label>${esc(t('income.dateLabel'))}</label><input id="incDate" type="date" value="${todayIso()}" /></div>
       </div>
       <div class="grid grid-2">
@@ -2491,7 +2526,7 @@ function openAddIncomeModal() {
       const btn = modal.querySelector('#incSaveBtn');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const source = modal.querySelector('#incSrc').value.trim();
-        const amount = Number(modal.querySelector('#incAmt').value) || 0;
+        const amount = Math.max(0, parseAmt(modal.querySelector('#incAmt')));
         if (!source || amount <= 0) return;
         const status = modal.querySelector('#incStatus').value;
         const owner = authInfo.user?.displayName || 'Alfin';
@@ -2521,7 +2556,7 @@ function openAddSubModal() {
     `
       <div class="field"><label>${esc(t('subs.nameLabel'))}</label><input id="subName" placeholder="${esc(t('subs.namePlaceholder'))}" /></div>
       <div class="grid grid-2">
-        <div class="field"><label>${esc(t('subs.monthlyLabel'))}</label><input id="subAmt" type="number" min="1" /></div>
+        <div class="field"><label>${esc(t('subs.monthlyLabel'))}</label><input id="subAmt" class="money-input" type="text" inputmode="numeric" data-money-input="int" placeholder="${esc(moneyVal(100000))}" /></div>
         <div class="field"><label>${esc(t('subs.dayLabel'))}</label><input id="subDay" type="number" min="1" max="31" value="1" /></div>
       </div>
       <div class="field"><label>${esc(t('subs.cardLabel'))}</label><input id="subCard" value="CC BRI" /></div>
@@ -2531,7 +2566,7 @@ function openAddSubModal() {
       const btn = modal.querySelector('#subSaveBtn');
       btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
         const name = modal.querySelector('#subName').value.trim();
-        const amount = Number(modal.querySelector('#subAmt').value) || 0;
+        const amount = Math.max(0, parseAmt(modal.querySelector('#subAmt')));
         if (!name || amount <= 0) return;
         state.subscriptions.push({
           id: uid(), name, amount,
@@ -2713,7 +2748,7 @@ function bindViewEvents() {
   });
   const simAmountIn = document.getElementById('simAmountIn');
   if (simAmountIn) simAmountIn.addEventListener('input', (e) => {
-    extraPayMonthly = Math.max(0, Number(e.target.value) || 0);
+    extraPayMonthly = Math.max(0, parseAmt(e.target));
     updateSimulatorDom();
   });
   const simDecBtn = document.getElementById('simDecBtn');
@@ -2746,9 +2781,10 @@ function bindViewEvents() {
   });
   const advAmountIn = document.getElementById('advAmountIn');
   if (advAmountIn) advAmountIn.addEventListener('input', (e) => {
-    advisorAmount = Math.max(0, Number(e.target.value) || 0);
+    advisorAmount = Math.max(0, parseAmt(e.target));
     updateAdvisorDom();
   });
+  bindMoneyInputs(document.getElementById('content'));
   const advReimb = document.getElementById('advReimburseToggle');
   if (advReimb) advReimb.addEventListener('change', (e) => {
     advisorIsReimburse = Boolean(e.target.checked);
