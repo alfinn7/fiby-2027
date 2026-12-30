@@ -1,5 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.5';
-import { API_BASE } from './config.js?v=4.5';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.6';
+import { API_BASE } from './config.js?v=4.6';
+import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.6';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -56,7 +57,10 @@ let state = null;
 let activeView = 'overview';
 let txFilter = 'all';
 let notifFilter = 'all';
-let extraPayMonthly = 1500000;
+let extraPayMonthly = 2700000;
+let simStrategy = 'bri4m';
+let simIncludeInterest = true;
+let simBriOps = 2750000;
 let popoverOwner = null;
 let deferredInstallPrompt = null;
 
@@ -146,6 +150,7 @@ const GAS_ACTION_MAP = {
   '/api/transactions': () => ({ action: 'addTransaction' }),
   '/api/transactions/batch': () => ({ action: 'addBatch' }),
   '/api/parse-screenshot': () => ({ action: 'parseScreenshot' }),
+  '/api/apply-snapshot': () => ({ action: 'applySnapshot' }),
   '/api/reset': () => ({ action: 'resetBaseline' })
 };
 
@@ -204,7 +209,7 @@ function readBootCache() {
     const raw = localStorage.getItem(BOOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.state && (parsed.state.dataRev || 0) < 5) return null;
+    if (parsed?.state && (parsed.state.dataRev || 0) < 6) return null;
     return parsed;
   } catch { return null; }
 }
@@ -891,20 +896,155 @@ function renderDebtCard(d, compact = false) {
   `;
 }
 
-function renderDebts(m) {
-  const monthsMin = m.minMonthlyDebt > 0 ? Math.ceil(m.totalDebt / m.minMonthlyDebt) : 0;
-  const monthsExtra = (m.minMonthlyDebt + extraPayMonthly) > 0 ? Math.ceil(m.totalDebt / (m.minMonthlyDebt + extraPayMonthly)) : 0;
-  const savedMonths = Math.max(0, monthsMin - monthsExtra);
+function buildSimulatorOutputHtml() {
+  const sim = simulateDebtPayoff(state.debts, {
+    extraMonthly: extraPayMonthly,
+    strategy: simStrategy,
+    includeInterest: simIncludeInterest,
+    briOpsMonthly: simBriOps
+  });
+  const maxM = Math.max(1, sim.months);
+  const sortedTl = [...sim.timeline].sort((a, b) => {
+    const am = a.paidOffMonth === null ? 999 : a.paidOffMonth;
+    const bm = b.paidOffMonth === null ? 999 : b.paidOffMonth;
+    return am - bm;
+  });
+
+  const payoffText = sim.capped
+    ? t('debts.simKpiMonthsPlus', { n: sim.months })
+    : t('debts.simKpiMonths', { n: sim.months });
+  const payoffDate = sim.capped ? '' : formatMonthOffset(sim.months, lang);
+
+  const calloutHtml = sim.briStalled
+    ? `<div class="sim-callout danger">${esc(t('debts.simBriStallWarn', { delta: money(Math.abs(sim.briMonth1Delta)) }))}</div>`
+    : (sim.noBriOpsComparison && (sim.noBriOpsComparison.monthsSaved > 0 || sim.noBriOpsComparison.interestSaved > 0)
+      ? `<div class="sim-callout">${esc(t('debts.simBriOpsTip', {
+          ops: moneyShort(simBriOps),
+          m: sim.noBriOpsComparison.monthsSaved,
+          intr: moneyShort(sim.noBriOpsComparison.interestSaved)
+        }))}</div>`
+      : '');
+
+  return {
+    savedMonths: sim.monthsSaved,
+    html: `
+      <div class="meta">${esc(t('debts.estimateNote', { total: money(sim.totalMonthlyBudget), base: moneyShort(sim.baseRequired), extra: moneyShort(extraPayMonthly) }))}</div>
+      <div class="sim-metrics">
+        <div class="sim-metric">
+          <span class="card-label">${esc(t('debts.simKpiPayoff'))}</span>
+          <strong>${esc(payoffText)}</strong>
+          <span class="meta">${esc(payoffDate)}</span>
+        </div>
+        <div class="sim-metric">
+          <span class="card-label">${esc(t('debts.simKpiSaved'))}</span>
+          <strong style="color:var(--sage-text);">${esc(t('debts.savedMonths', { n: sim.monthsSaved }))}</strong>
+          <span class="meta">${sim.interestSaved > 0 ? esc(t('debts.simInterestSaved', { amt: moneyShort(sim.interestSaved) })) : '—'}</span>
+        </div>
+        <div class="sim-metric">
+          <span class="card-label">${esc(t('debts.simKpiInterest'))}</span>
+          <strong>${esc(moneyShort(sim.totalInterest))}</strong>
+          <span class="meta">${simIncludeInterest ? '1,75%/bln' : '0%'}</span>
+        </div>
+      </div>
+      ${calloutHtml}
+      <div class="sim-timeline">
+        <div class="card-label">${esc(t('debts.simTimelineTitle'))}</div>
+        ${sortedTl.map((row) => {
+          const pct = row.paidOffMonth === 0 ? 100 : (row.paidOffMonth === null ? 100 : Math.max(8, Math.round((row.paidOffMonth / maxM) * 100)));
+          const badge = row.paidOffMonth === 0
+            ? t('debts.simPaidNow')
+            : (row.paidOffMonth === null
+              ? t('debts.simCappedBadge')
+              : t('debts.simMonthBadge', { n: row.paidOffMonth, date: formatMonthOffset(row.paidOffMonth, lang) }));
+          const barTone = row.paidOffMonth === null ? '' : (row.type === 'cc' ? 'sage' : 'ink');
+          return `
+            <div class="sim-tl-row">
+              <div class="sim-tl-top">
+                <span style="font-weight:600;">${esc(row.name)}</span>
+                <span class="mono meta">${esc(badge)}</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill ${barTone}" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `
+  };
+}
+
+function updateSimulatorDom() {
+  const out = document.getElementById('simOutput');
+  if (!out || !state) return;
+  const built = buildSimulatorOutputHtml();
+  out.innerHTML = built.html;
+  const chip = document.getElementById('simSavedChip');
+  if (chip) chip.textContent = t('debts.savedMonths', { n: built.savedMonths });
+  const range = document.getElementById('extraRange');
+  if (range && Number(range.value) !== extraPayMonthly) range.value = String(Math.min(15000000, extraPayMonthly));
+  const numIn = document.getElementById('simAmountIn');
+  if (numIn && document.activeElement !== numIn) numIn.value = String(extraPayMonthly);
+  document.querySelectorAll('[data-sim-preset]').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.simPreset) === extraPayMonthly);
+  });
+  document.querySelectorAll('[data-sim-strategy]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.simStrategy === simStrategy);
+  });
+  document.querySelectorAll('[data-sim-briops]').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.simBriops) === simBriOps);
+  });
+}
+
+function renderDebts() {
+  const built = buildSimulatorOutputHtml();
+  const presets = [0, 1000000, 2500000, 4000000, 6000000, 8000000];
+  const opsPresets = [
+    { val: 0, label: t('debts.simMoveDebit') },
+    { val: 2500000, label: moneyShort(2500000) },
+    { val: 2750000, label: moneyShort(2750000) },
+    { val: 3000000, label: moneyShort(3000000) }
+  ];
 
   return `
-    <div class="card subtle">
+    <div class="card subtle sim-card" id="simCard">
       <div class="card-head">
         <h2 class="section-title">${esc(t('debts.snowballTitle'))}</h2>
-        <span class="chip sage">${esc(t('debts.savedMonths', { n: savedMonths }))}</span>
+        <span class="chip sage" id="simSavedChip">${esc(t('debts.savedMonths', { n: built.savedMonths }))}</span>
       </div>
-      <div class="meta">${esc(t('debts.extraPrompt'))} <strong style="color:var(--ink);">${esc(money(extraPayMonthly))}</strong></div>
-      <input id="extraRange" type="range" min="0" max="10000000" step="250000" value="${extraPayMonthly}" style="width:100%;" />
-      <div class="meta">${esc(t('debts.estimateNote', { min: monthsMin, extra: monthsExtra }))}</div>
+
+      <div class="segmented" role="group" aria-label="Strategy">
+        <button type="button" class="seg-btn tap ${simStrategy === 'bri4m' ? 'active' : ''}" data-sim-strategy="bri4m">${esc(t('debts.simStrategyBri4m'))}</button>
+        <button type="button" class="seg-btn tap ${simStrategy === 'snowball' ? 'active' : ''}" data-sim-strategy="snowball">${esc(t('debts.simStrategySnowball'))}</button>
+        <button type="button" class="seg-btn tap ${simStrategy === 'avalanche' ? 'active' : ''}" data-sim-strategy="avalanche">${esc(t('debts.simStrategyAvalanche'))}</button>
+      </div>
+
+      <div class="meta">${esc(t('debts.extraPrompt'))}</div>
+      <div class="sim-stepper">
+        <button type="button" class="btn btn-secondary btn-sm tap" id="simDecBtn">-500rb</button>
+        <input id="simAmountIn" class="sim-amount-input" type="number" inputmode="numeric" min="0" max="50000000" step="50000" value="${extraPayMonthly}" aria-label="Extra monthly payment" />
+        <button type="button" class="btn btn-secondary btn-sm tap" id="simIncBtn">+500rb</button>
+      </div>
+
+      <input id="extraRange" type="range" min="0" max="15000000" step="100000" value="${Math.min(15000000, extraPayMonthly)}" style="width:100%;" />
+
+      <div class="sim-presets">
+        ${presets.map((p) => `<button type="button" class="sim-chip tap ${extraPayMonthly === p ? 'active' : ''}" data-sim-preset="${p}">${p === 0 ? esc(money(0)) : '+' + esc(moneyShort(p))}</button>`).join('')}
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <span class="card-label">${esc(t('debts.simBriOpsLabel'))}</span>
+        <div class="sim-presets">
+          ${opsPresets.map((o) => `<button type="button" class="sim-chip tap ${simBriOps === o.val ? 'active' : ''}" data-sim-briops="${o.val}">${esc(o.label)}</button>`).join('')}
+        </div>
+      </div>
+
+      <label class="switch-row">
+        <span>${esc(t('debts.simInterestLabel'))}</span>
+        <input id="simInterestToggle" class="switch-input" type="checkbox" ${simIncludeInterest ? 'checked' : ''} />
+      </label>
+
+      <div id="simOutput" style="display:flex;flex-direction:column;gap:10px;">
+        ${built.html}
+      </div>
     </div>
 
     <div class="grid grid-2">
@@ -1258,9 +1398,46 @@ function readFileAsBase64(file) {
   });
 }
 
+let tesseractLoadPromise = null;
+function loadTesseractCdn() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractLoadPromise) {
+    tesseractLoadPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.async = true;
+      s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR engine unavailable')));
+      s.onerror = () => { tesseractLoadPromise = null; reject(new Error('Offline — gagal memuat OCR lokal')); };
+      document.head.appendChild(s);
+    });
+  }
+  return tesseractLoadPromise;
+}
+
+async function runBrowserOcr(file, onProgress) {
+  const Tess = await loadTesseractCdn();
+  const objUrl = URL.createObjectURL(file);
+  try {
+    const res = await Tess.recognize(objUrl, 'eng', {
+      logger: (m) => {
+        if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+          onProgress(Math.round(m.progress * 100));
+        }
+      }
+    });
+    return String(res?.data?.text || '').trim();
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+const ALL_ACCOUNTS = ['BCA Debit', 'Mandiri Debit', 'CC BRI', 'CC Mandiri', 'CC Bank Mega'];
+const ALL_CATEGORIES = ['Harian', 'Belanja', 'Transport', 'Langganan', 'Medis', 'Obat Oma Q', 'Kado Rekan', 'Kado Anak', 'Cicilan Baru', 'Transfer', 'Cash', 'Biaya Bank', 'Gaji'];
+
 function openScreenshotModal() {
   let batchItems = [];
   let pendingDupRow = null;
+  let detectedSnapshot = null;
 
   openModal(
     t('screenshot.modalTitle'),
@@ -1273,6 +1450,8 @@ function openScreenshotModal() {
       </div>
 
       <div id="ssStatus" class="meta">${esc(t('screenshot.privacyNote'))}</div>
+      <div id="ssBankMeta" class="chip-row" hidden></div>
+      <div id="ssSnapshotWrap" hidden></div>
       <div class="meta">${esc(t('screenshot.osNote'))}</div>
 
       <div class="field">
@@ -1284,7 +1463,8 @@ function openScreenshotModal() {
       </div>
 
       <div id="ssBatchWrap" hidden>
-        <div id="ssBatchSummary" class="meta" style="font-weight:600;margin-bottom:6px;"></div>
+        <div id="ssBatchSummary" class="meta" style="font-weight:600;margin-bottom:4px;"></div>
+        <div id="ssReviewHint" class="meta" style="margin-bottom:6px;" hidden></div>
         <div id="ssBatchList" class="batch-list"></div>
       </div>
 
@@ -1316,25 +1496,13 @@ function openScreenshotModal() {
         <div class="field">
           <label>${esc(t('common.category'))}</label>
           <select id="scCat">
-            <option value="Harian">Harian</option>
-            <option value="Medis">Medis</option>
-            <option value="Obat Oma Q">Obat Oma Q</option>
-            <option value="Kado Rekan">Kado Rekan</option>
-            <option value="Kado Anak">Kado Anak</option>
-            <option value="Cicilan Baru">Cicilan Baru</option>
-            <option value="Transport">Transport</option>
-            <option value="Belanja">Belanja</option>
-            <option value="Transfer">Transfer</option>
-            <option value="Cash">Cash</option>
+            ${ALL_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
           <label>${esc(t('common.account'))}</label>
           <select id="scAcc">
-            <option value="BCA Debit">BCA Debit</option>
-            <option value="Mandiri Debit">Mandiri Debit</option>
-            <option value="CC BRI">CC BRI</option>
-            <option value="CC Mandiri">CC Mandiri</option>
+            ${ALL_ACCOUNTS.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -1348,8 +1516,11 @@ function openScreenshotModal() {
       const drop = modal.querySelector('#ssDropzone');
       const fileInput = modal.querySelector('#ssFileInput');
       const statusEl = modal.querySelector('#ssStatus');
+      const bankMeta = modal.querySelector('#ssBankMeta');
+      const snapWrap = modal.querySelector('#ssSnapshotWrap');
       const batchWrap = modal.querySelector('#ssBatchWrap');
       const batchSummary = modal.querySelector('#ssBatchSummary');
+      const reviewHint = modal.querySelector('#ssReviewHint');
       const batchList = modal.querySelector('#ssBatchList');
       const dupPrompt = modal.querySelector('#ssDupPrompt');
       const saveBtn = modal.querySelector('#scSaveBtn');
@@ -1365,9 +1536,34 @@ function openScreenshotModal() {
         }
       }
 
+      function renderSnapshot(snap) {
+        detectedSnapshot = snap || null;
+        if (!snap || !snap.balance) { snapWrap.hidden = true; snapWrap.innerHTML = ''; return; }
+        snapWrap.hidden = false;
+        snapWrap.innerHTML = `
+          <div class="snapshot-bar">
+            <span><strong>${esc(t('screenshot.snapshotFound', { bank: snap.account, amt: money(snap.balance) }))}</strong></span>
+            <button type="button" class="btn btn-secondary btn-sm tap" id="applySnapBtn">${esc(t('screenshot.applySnapshotBtn'))}</button>
+          </div>
+        `;
+        snapWrap.querySelector('#applySnapBtn').addEventListener('click', async () => {
+          const res = await api('/api/apply-snapshot', {
+            method: 'POST',
+            body: JSON.stringify({ account: snap.account, balance: snap.balance })
+          });
+          if (res.ok) {
+            state = res.data.state;
+            render();
+            snapWrap.hidden = true;
+            toast(t('screenshot.snapshotAppliedToast', { bank: snap.account, amt: money(snap.balance) }));
+          }
+        });
+      }
+
       function renderBatch() {
         if (batchItems.length === 0) {
           batchWrap.hidden = true;
+          reviewHint.hidden = true;
           updateSaveBtn();
           return;
         }
@@ -1375,34 +1571,70 @@ function openScreenshotModal() {
         const newCount = batchItems.filter((x) => x.dupStatus === 'new').length;
         const dupCount = batchItems.filter((x) => x.dupStatus === 'exact').length;
         const simCount = batchItems.filter((x) => x.dupStatus === 'similar').length;
+        const revCount = batchItems.filter((x) => x.needsReview || x.dupStatus !== 'new' || x.kind === 'income').length;
         batchSummary.textContent = t('screenshot.batchSummary', { total: batchItems.length, newCount, dupCount, simCount });
+        reviewHint.hidden = revCount === 0;
+        reviewHint.textContent = t('screenshot.reviewPerRowHint');
+
         batchList.innerHTML = batchItems.map((it, idx) => {
-          const chipClass = it.dupStatus === 'exact' ? 'burgundy' : it.dupStatus === 'similar' ? 'amber' : 'sage';
+          const chipClass = it.dupStatus === 'exact' ? 'burgundy' : (it.dupStatus === 'similar' || it.needsReview) ? 'amber' : 'sage';
           const chipLabel = it.dupStatus === 'exact' ? t('screenshot.dupExact') : it.dupStatus === 'similar' ? t('screenshot.dupSimilar') : t('screenshot.dupNew');
+          const rowTone = it.dupStatus === 'exact' ? 'dup-exact' : it.dupStatus === 'similar' ? 'dup-similar' : (it.needsReview ? 'needs-review' : '');
           const matchLine = it.matchedTx
             ? `<div class="meta">${esc(t('screenshot.dupMatched', { merchant: it.matchedTx.merchant, date: it.matchedTx.date, amt: money(it.matchedTx.amount) }))}</div>`
             : '';
+          const reasonLine = it.needsReview && it.reviewReason
+            ? `<span class="chip amber">${esc(t('screenshot.needsReviewChip'))}: ${esc(it.reviewReason)}</span>`
+            : (it.needsReview ? `<span class="chip amber">${esc(t('screenshot.needsReviewChip'))}</span>` : '');
+          const kindChip = it.kind === 'income'
+            ? `<span class="chip sage">${esc(t('screenshot.kindIncome'))}</span>`
+            : '';
           return `
-            <label class="batch-row ${it.dupStatus === 'exact' ? 'dup-exact' : it.dupStatus === 'similar' ? 'dup-similar' : ''}">
-              <input type="checkbox" data-bidx="${idx}" ${it.checked ? 'checked' : ''} />
+            <div class="batch-row ${rowTone}">
+              <input type="checkbox" data-bidx="${idx}" ${it.checked ? 'checked' : ''} aria-label="Select row ${idx + 1}" />
               <div class="batch-row-main">
-                <div class="batch-row-top">
-                  <strong style="font-size:0.8125rem;">${esc(it.merchant)}</strong>
-                  <strong class="mono" style="font-size:0.8125rem;">${esc(money(it.amount))}</strong>
-                </div>
-                <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <div class="meta" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
                   <span class="chip ${chipClass}">${esc(chipLabel)}</span>
-                  <span>${esc(it.date)} • ${esc(it.account)}${it.refNo ? ' • ' + esc(it.refNo) : ''}</span>
+                  ${kindChip}
+                  ${reasonLine}
+                </div>
+                <div class="review-edit-grid">
+                  <input class="span-2" type="text" data-bfield="merchant" data-ridx="${idx}" value="${esc(it.merchant)}" aria-label="Merchant" />
+                  <input type="number" inputmode="numeric" data-bfield="amount" data-ridx="${idx}" value="${Number(it.amount) || 0}" aria-label="Amount" />
+                  <input type="date" data-bfield="date" data-ridx="${idx}" value="${esc(it.date)}" aria-label="Date" />
+                  <select data-bfield="account" data-ridx="${idx}" aria-label="Account">
+                    ${ALL_ACCOUNTS.map((a) => `<option value="${esc(a)}" ${it.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+                  </select>
+                  <select data-bfield="category" data-ridx="${idx}" aria-label="Category">
+                    ${ALL_CATEGORIES.map((c) => `<option value="${esc(c)}" ${it.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                  </select>
+                  <select class="span-2" data-bfield="kind" data-ridx="${idx}" aria-label="Type">
+                    <option value="expense" ${it.kind !== 'income' ? 'selected' : ''}>${esc(t('screenshot.kindExpense'))}</option>
+                    <option value="income" ${it.kind === 'income' ? 'selected' : ''}>${esc(t('screenshot.kindIncome'))}</option>
+                  </select>
                 </div>
                 ${matchLine}
               </div>
-            </label>
+            </div>
           `;
         }).join('');
+
         batchList.querySelectorAll('[data-bidx]').forEach((cb) => cb.addEventListener('change', () => {
           const idx = Number(cb.dataset.bidx);
           if (batchItems[idx]) batchItems[idx].checked = cb.checked;
           updateSaveBtn();
+        }));
+        batchList.querySelectorAll('[data-bfield]').forEach((inp) => inp.addEventListener('change', () => {
+          const idx = Number(inp.dataset.ridx);
+          const f = inp.dataset.bfield;
+          if (!batchItems[idx]) return;
+          batchItems[idx][f] = f === 'amount' ? Math.max(0, Number(inp.value) || 0) : inp.value;
+          if (batchItems[idx].needsReview && batchItems[idx].dupStatus === 'new') {
+            batchItems[idx].checked = true;
+            const cb = batchList.querySelector(`[data-bidx="${idx}"]`);
+            if (cb) cb.checked = true;
+            updateSaveBtn();
+          }
         }));
         updateSaveBtn();
       }
@@ -1442,28 +1674,48 @@ function openScreenshotModal() {
 
       async function handleParsePayload(payload) {
         dupPrompt.hidden = true;
+        bankMeta.hidden = true;
+        renderSnapshot(null);
         statusEl.innerHTML = `<span class="chip amber">${esc(t('screenshot.parsing'))}</span>`;
         const res = await api('/api/parse-screenshot', { method: 'POST', body: JSON.stringify(payload) });
         if (!res.ok) {
           statusEl.innerHTML = `<span class="error-text">${esc(res.data.error || 'Parse failed')}</span>`;
           return;
         }
+        const ocr = res.data.ocr || {};
+        if (ocr.detectedAccount) {
+          bankMeta.hidden = false;
+          const confTone = ocr.accountConfidence === 'low' ? 'amber' : 'sage';
+          const bankLabel = ocr.accountConfidence === 'low'
+            ? `${t('screenshot.bankUncertain')} (${ocr.detectedAccount})`
+            : t('screenshot.detectedBank', { bank: ocr.detectedAccount });
+          bankMeta.innerHTML = `
+            <span class="chip ${confTone}">${esc(bankLabel)}</span>
+            <span class="chip">${esc(ocr.engine || 'OCR')}</span>
+          `;
+        }
+        renderSnapshot(ocr.balanceSnapshot);
+
         if (res.data.skippedDuplicate) {
-          batchItems = res.data.ocr?.items || [];
+          batchItems = ocr.items || [];
           renderBatch();
           statusEl.innerHTML = `<span class="chip burgundy">${esc(t('screenshot.skippedDupToast'))}</span>`;
           return;
         }
-        if (res.data.applied && res.data.state) {
+        if ((res.data.applied || res.data.appliedCount > 0) && res.data.state) {
           state = res.data.state;
           modal.close();
           render();
-          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'));
+          const n = res.data.appliedCount || 1;
+          toast(t('screenshot.autoSavedToast', { n, bank: ocr.detectedAccount || '' }));
           return;
         }
 
-        const parsedItems = res.data.ocr?.items || [];
-        if (parsedItems.length >= 2 || (parsedItems.length === 1 && parsedItems[0].dupStatus !== 'new')) {
+        const parsedItems = ocr.items || [];
+        const hasAnyReviewOrMulti = parsedItems.length >= 2
+          || (parsedItems.length === 1 && (parsedItems[0].dupStatus !== 'new' || parsedItems[0].needsReview || parsedItems[0].kind === 'income' || ocr.accountConfidence === 'low'));
+
+        if (hasAnyReviewOrMulti) {
           batchItems = parsedItems;
           renderBatch();
           statusEl.innerHTML = `<span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>`;
@@ -1472,7 +1724,7 @@ function openScreenshotModal() {
 
         batchItems = [];
         renderBatch();
-        const ex = parsedItems[0] || res.data.ocr?.extracted || {};
+        const ex = parsedItems[0] || ocr.extracted || {};
         if (ex.merchant) modal.querySelector('#scMerchant').value = ex.merchant;
         if (ex.amount) modal.querySelector('#scAmount').value = ex.amount;
         if (ex.date) modal.querySelector('#scDate').value = ex.date;
@@ -1482,21 +1734,46 @@ function openScreenshotModal() {
         if (ex.note) modal.querySelector('#scNote').value = ex.note;
         statusEl.innerHTML = `
           <span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>
-          ${res.data.ocr?.needsKeyNotice ? `<div class="meta" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
+          ${ocr.needsKeyNotice ? `<div class="meta" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
         `;
       }
 
       async function handleFile(file) {
         if (!file) return;
+        const autoCommit = modal.querySelector('#ssAutoCommit').checked;
         let base64 = null;
         try {
-          base64 = await readFileAsBase64(file);
-          await handleParsePayload({
-            imageBase64: base64,
-            mimeType: file.type || 'image/jpeg',
-            filename: file.name,
-            autoCommit: modal.querySelector('#ssAutoCommit').checked
-          });
+          if (authInfo.ocrConfigured) {
+            base64 = await readFileAsBase64(file);
+            await handleParsePayload({
+              imageBase64: base64,
+              mimeType: file.type || 'image/jpeg',
+              filename: file.name,
+              autoCommit
+            });
+          } else {
+            // Hybrid Rp 0 fallback: on-device browser OCR (zero image bytes leave phone!)
+            statusEl.innerHTML = `<span class="chip amber">${esc(t('screenshot.ocrLocalLoading'))}</span>`;
+            try {
+              const extractedText = await runBrowserOcr(file, (pct) => {
+                statusEl.innerHTML = `<span class="chip amber">${esc(t('screenshot.ocrLocalProgress', { pct }))}</span>`;
+              });
+              if (extractedText) {
+                modal.querySelector('#ssOcrText').value = extractedText;
+                await handleParsePayload({ ocrText: extractedText, clientEngine: 'browser-ocr', autoCommit });
+                return;
+              }
+            } catch {
+              // Fall back cleanly if offline or CDN unreachable
+            }
+            base64 = await readFileAsBase64(file);
+            await handleParsePayload({
+              imageBase64: base64,
+              mimeType: file.type || 'image/jpeg',
+              filename: file.name,
+              autoCommit: false
+            });
+          }
         } catch (err) {
           statusEl.innerHTML = `<span class="error-text">${esc(err.message)}</span>`;
         } finally {
@@ -1515,7 +1792,7 @@ function openScreenshotModal() {
       modal.querySelector('#ssParseTextBtn').addEventListener('click', async () => {
         const text = modal.querySelector('#ssOcrText').value.trim();
         if (!text) return;
-        await handleParsePayload({ ocrText: text, autoCommit: false });
+        await handleParsePayload({ ocrText: text, autoCommit: modal.querySelector('#ssAutoCommit').checked });
       });
 
       modal.querySelector('#scPreset').addEventListener('change', async (e) => {
@@ -1524,7 +1801,7 @@ function openScreenshotModal() {
         renderBatch();
         dupPrompt.hidden = true;
         if (v === 'batch') {
-          const sample = '2026-12-16 Wahdah Farma BCA Rp 488.000\n2026-12-17 Apotek Wahdah BCA Rp 488.000\n2026-12-30 Kopi Kenangan BCA Rp 32.000';
+          const sample = 'Dashboard | Tokopedia Card\nRetail USA 650-***1234 -Rp76.590\n29 Dec 2026 (Dalam Proses)\nSpotify P4AFBE76BB -Rp59.900\n24 Dec 2026\nKopi Kenangan -Rp32.000\n30 Dec 2026';
           modal.querySelector('#ssOcrText').value = sample;
           await handleParsePayload({ ocrText: sample, autoCommit: false });
           return;
@@ -1543,6 +1820,7 @@ function openScreenshotModal() {
               date: it.date,
               merchant: it.merchant,
               amount: it.amount,
+              kind: it.kind || 'expense',
               category: it.category,
               account: it.account,
               refNo: it.refNo || '',
@@ -1795,7 +2073,43 @@ function bindViewEvents() {
   }));
 
   const extraRange = document.getElementById('extraRange');
-  if (extraRange) extraRange.addEventListener('input', (e) => { extraPayMonthly = Number(e.target.value) || 0; render(); });
+  if (extraRange) extraRange.addEventListener('input', (e) => {
+    extraPayMonthly = Math.max(0, Number(e.target.value) || 0);
+    updateSimulatorDom();
+  });
+  const simAmountIn = document.getElementById('simAmountIn');
+  if (simAmountIn) simAmountIn.addEventListener('input', (e) => {
+    extraPayMonthly = Math.max(0, Number(e.target.value) || 0);
+    updateSimulatorDom();
+  });
+  const simDecBtn = document.getElementById('simDecBtn');
+  if (simDecBtn) simDecBtn.addEventListener('click', () => {
+    extraPayMonthly = Math.max(0, extraPayMonthly - 500000);
+    updateSimulatorDom();
+  });
+  const simIncBtn = document.getElementById('simIncBtn');
+  if (simIncBtn) simIncBtn.addEventListener('click', () => {
+    extraPayMonthly = Math.min(50000000, extraPayMonthly + 500000);
+    updateSimulatorDom();
+  });
+  document.querySelectorAll('[data-sim-preset]').forEach((b) => b.addEventListener('click', () => {
+    extraPayMonthly = Number(b.dataset.simPreset) || 0;
+    updateSimulatorDom();
+  }));
+  document.querySelectorAll('[data-sim-strategy]').forEach((b) => b.addEventListener('click', () => {
+    simStrategy = b.dataset.simStrategy;
+    if (simStrategy === 'bri4m' && extraPayMonthly < 2700000) extraPayMonthly = 2700000;
+    updateSimulatorDom();
+  }));
+  document.querySelectorAll('[data-sim-briops]').forEach((b) => b.addEventListener('click', () => {
+    simBriOps = Number(b.dataset.simBriops) || 0;
+    updateSimulatorDom();
+  }));
+  const simIntToggle = document.getElementById('simInterestToggle');
+  if (simIntToggle) simIntToggle.addEventListener('change', (e) => {
+    simIncludeInterest = Boolean(e.target.checked);
+    updateSimulatorDom();
+  });
 
   document.querySelectorAll('[data-pay-debt]').forEach((b) => b.addEventListener('click', () => openPayDebtModal(b.dataset.payDebt)));
 

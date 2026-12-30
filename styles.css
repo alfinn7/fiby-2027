@@ -1163,35 +1163,156 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .error-text { color: var(--accent-text); font-size: 0.75rem; font-weight: 600; }
 
-/* Batch Duplicate Preview */
+/* Interactive Debt Simulator */
+.sim-card { gap: 12px; }
+.sim-stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.sim-amount-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.sim-amount-input:focus { border-color: var(--accent); outline: none; }
+.sim-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-chip {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.sim-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sim-metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sim-metric strong {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+.sim-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.sim-tl-row { display: flex; flex-direction: column; gap: 4px; }
+.sim-tl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.sim-callout {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--amber-border);
+  background: var(--amber-soft);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.sim-callout.danger {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+/* Batch Duplicate & Per-Row Editable Review */
+.snapshot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sage-border);
+  background: var(--sage-soft);
+  font-size: 0.75rem;
+  flex-wrap: wrap;
+}
 .batch-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
+  gap: 8px;
+  max-height: 290px;
   overflow-y: auto;
 }
 .batch-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 9px 10px;
+  padding: 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg);
-  cursor: pointer;
 }
 .batch-row.dup-exact { opacity: 0.72; background: var(--surface-subtle); }
-.batch-row.dup-similar { border-color: var(--amber-border); background: var(--amber-soft); }
+.batch-row.dup-similar, .batch-row.needs-review { border-color: var(--amber-border); background: var(--amber-soft); }
 .batch-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin-top: 2px;
   accent-color: var(--accent);
   flex-shrink: 0;
 }
-.batch-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.batch-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .batch-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.review-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.review-edit-grid input,
+.review-edit-grid select {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+.review-edit-grid .span-2 { grid-column: 1 / -1; }
 .dup-prompt {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -1320,6 +1441,12 @@ body:has(dialog[open]) { overflow: hidden; }
 
   .btn, .btn-sm { min-height: 40px; }
   .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
+  .sim-amount-input { min-height: 44px; font-size: 16px; }
+  .sim-chip { min-height: 36px; padding: 0 11px; }
+  .sim-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .sim-metric { padding: 8px; }
+  .sim-metric strong { font-size: 0.875rem; }
+  .review-edit-grid input, .review-edit-grid select { min-height: 38px; font-size: 14px; }
 
   .row { padding: 11px 12px; flex-direction: column; align-items: stretch; gap: 6px; }
   .row-right { justify-content: space-between; width: 100%; }
