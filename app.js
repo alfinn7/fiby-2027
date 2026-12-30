@@ -1,5 +1,5 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.4';
-import { API_BASE } from './config.js?v=4.4';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.5';
+import { API_BASE } from './config.js?v=4.5';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -204,7 +204,7 @@ function readBootCache() {
     const raw = localStorage.getItem(BOOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.state && (parsed.state.dataRev || 0) < 4) return null;
+    if (parsed?.state && (parsed.state.dataRev || 0) < 5) return null;
     return parsed;
   } catch { return null; }
 }
@@ -958,7 +958,7 @@ function renderIncome(m) {
     </div>
 
     <div class="list">
-      ${state.incomes.map((inc) => {
+      ${[...state.incomes].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((inc) => {
         const flagged = needsReview(inc);
         return `
           <div class="row ${flagged ? 'amber-border' : ''}">
