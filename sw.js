@@ -1,11 +1,11 @@
-const CACHE_NAME = 'fiby-2027-v4';
+const CACHE_NAME = 'fiby-2027-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=3.0',
-  './i18n.js?v=3.0',
-  './config.js?v=3.0',
-  './app.js?v=3.0',
+  './styles.css?v=4.0',
+  './i18n.js?v=4.0',
+  './config.js?v=4.0',
+  './app.js?v=4.0',
   './manifest.json',
   './icon.svg',
   './icons/icon-180.png',
@@ -50,7 +50,5 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
+  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
 });

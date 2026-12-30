@@ -1,5 +1,5 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=3.0';
-import { API_BASE } from './config.js?v=3.0';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.0';
+import { API_BASE } from './config.js?v=4.0';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -7,25 +7,26 @@ const TOKEN_KEY = 'fiby_2027_session_token';
 const GAS_MODE = Boolean(API_BASE);
 
 const ICONS = {
-  home: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>',
-  debt: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
-  income: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>',
-  expense: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="15" r="3"/></svg>',
-  sub: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>',
-  data: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-  bell: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  home: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>',
+  debt: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+  income: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>',
+  expense: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="15" r="3"/></svg>',
+  sub: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>',
+  data: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  bell: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
   dots: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
   menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
-  collapse: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>',
-  close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
-  lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-  sun: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
-  moon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  collapse: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>',
+  close: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  lock: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+  moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
   camera: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-  upload: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
-  download: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-  logout: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
-  check: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  upload: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  logout: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+  alert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
   external: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
 };
 
@@ -43,7 +44,13 @@ const uid = () => (crypto?.randomUUID ? crypto.randomUUID() : 'id-' + Math.rando
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 let lang = detectInitialLang();
-let authInfo = { authenticated: false, user: null, slots: { alfinLocked: false, rubyLocked: false }, sheetUrl: '', ocrConfigured: false };
+let authInfo = {
+  authenticated: false,
+  user: null,
+  slots: { alfinLocked: false, rubyLocked: false, alfinHasPassword: false, rubyHasPassword: false },
+  sheetUrl: '',
+  ocrConfigured: false
+};
 let state = null;
 let activeView = 'overview';
 let txFilter = 'all';
@@ -52,9 +59,10 @@ let extraPayMonthly = 1500000;
 let popoverOwner = null;
 let deferredInstallPrompt = null;
 
-// Login transient state
+// Auth flow: email -> (password | otp -> set-password)
 let loginStep = 'email';
 let loginEmail = '';
+let loginSetupToken = '';
 let loginDevOtp = '';
 let loginError = '';
 let loginBusy = false;
@@ -63,29 +71,24 @@ const t = (key, vars) => tr(lang, key, vars);
 const money = (v) => formatMoney(v, lang);
 const moneyShort = (v) => formatCompactMoney(v, lang);
 
-// --- Theme (modern-web-guidance: meta color-scheme + system default) ---
+// --- Theme ---
 const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
 
 function getStoredScheme() {
   try {
     const v = localStorage.getItem(THEME_KEY);
     return v === 'light' || v === 'dark' ? v : null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
-
-function getSystemScheme() {
-  return darkMql.matches ? 'dark' : 'light';
-}
-
-function getRenderedScheme() {
-  return getStoredScheme() ?? getSystemScheme();
-}
+function getSystemScheme() { return darkMql.matches ? 'dark' : 'light'; }
+function getRenderedScheme() { return getStoredScheme() ?? getSystemScheme(); }
 
 function applySchemeMeta(stored) {
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.content = stored ?? 'light dark';
+  const tc = document.getElementById('fiby-theme-color');
+  const rendered = stored ?? getSystemScheme();
+  if (tc) tc.content = rendered === 'dark' ? '#141517' : '#F4EFE6';
 }
 
 function setThemeMode(mode) {
@@ -94,42 +97,30 @@ function setThemeMode(mode) {
     else localStorage.setItem(THEME_KEY, mode);
   } catch {}
   applySchemeMeta(mode === 'system' ? null : mode);
-  updateThemeButton();
+  updateThemeIcons();
   if (activeView === 'data' && authInfo.authenticated) render();
 }
 
 function toggleQuickTheme() {
   const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
-  if (target === getSystemScheme()) {
-    setThemeMode('system');
-  } else {
-    setThemeMode(target);
-  }
+  setThemeMode(target === getSystemScheme() ? 'system' : target);
 }
 
-function updateThemeButton() {
+function updateThemeIcons() {
   const rendered = getRenderedScheme();
-  const btn = document.getElementById('themeBtn');
-  if (btn) {
-    btn.innerHTML = rendered === 'dark' ? ICONS.sun : ICONS.moon;
-    btn.setAttribute('aria-label', rendered === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
-    btn.title = rendered === 'dark' ? 'Light mode' : 'Dark mode';
-  }
+  const icon = rendered === 'dark' ? ICONS.sun : ICONS.moon;
+  const label = rendered === 'dark' ? 'Mode terang' : 'Mode gelap';
+  const sbBtn = document.getElementById('sbThemeBtn');
+  if (sbBtn) { sbBtn.innerHTML = icon; sbBtn.title = label; sbBtn.setAttribute('aria-label', label); }
 }
 
 darkMql.addEventListener('change', () => {
-  updateThemeButton();
+  applySchemeMeta(getStoredScheme());
+  updateThemeIcons();
   if (activeView === 'data' && authInfo.authenticated) render();
 });
 
-window.addEventListener('storage', (e) => {
-  if (e.key === THEME_KEY) {
-    applySchemeMeta(getStoredScheme());
-    updateThemeButton();
-  }
-});
-
-// --- API helper (dual-mode: Apps Script Web App OR Node server.mjs) ---
+// --- API helper (dual-mode: Apps Script OR local/Cloud Run server.mjs) ---
 function getStoredToken() {
   try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
 }
@@ -142,10 +133,13 @@ function setStoredToken(tok) {
 
 const GAS_ACTION_MAP = {
   '/api/auth/me': () => ({ action: 'authMe' }),
+  '/api/auth/check-email': () => ({ action: 'checkEmail' }),
+  '/api/auth/login-password': () => ({ action: 'loginPassword' }),
   '/api/auth/request-otp': () => ({ action: 'requestOtp' }),
   '/api/auth/verify-otp': () => ({ action: 'verifyOtp' }),
+  '/api/auth/set-password': () => ({ action: 'setPassword' }),
   '/api/auth/logout': () => ({ action: 'logout' }),
-  '/api/state': (method) => ({ action: method === 'PUT' ? 'saveState' : 'getState' }),
+  '/api/state': (m) => ({ action: m === 'PUT' ? 'saveState' : 'getState' }),
   '/api/balances': () => ({ action: 'updateBalances' }),
   '/api/transactions': () => ({ action: 'addTransaction' }),
   '/api/parse-screenshot': () => ({ action: 'parseScreenshot' }),
@@ -207,40 +201,56 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-// --- Popover & Light-dismiss Dialog ---
+// --- Popovers & Notification Sheet ---
 function closePopover() {
   const pop = document.getElementById('popover');
-  pop.classList.remove('open');
+  const bd = document.getElementById('notifBackdrop');
+  pop.hidden = true;
+  pop.classList.remove('notif-sheet');
+  pop.innerHTML = '';
+  bd.hidden = true;
   popoverOwner = null;
 }
 
-function openPopoverAt(anchorEl, html, align = 'right') {
+function openPopoverAt(anchorEl, html, isNotif = false) {
   const pop = document.getElementById('popover');
-  if (popoverOwner === anchorEl && pop.classList.contains('open')) {
+  const bd = document.getElementById('notifBackdrop');
+  if (popoverOwner === anchorEl && !pop.hidden) {
     closePopover();
     return;
   }
   popoverOwner = anchorEl;
   pop.innerHTML = html;
+  pop.hidden = false;
+
+  const isMobileSheet = isNotif && window.innerWidth <= 767;
+  pop.classList.toggle('notif-sheet', isMobileSheet);
+  bd.hidden = !isMobileSheet;
+
+  if (isMobileSheet) {
+    pop.style.left = '';
+    pop.style.top = '';
+    pop.style.width = '';
+    return;
+  }
+
+  pop.style.width = isNotif ? 'min(380px, calc(100vw - 24px))' : '';
   pop.style.left = '0px';
   pop.style.top = '0px';
-  pop.classList.add('open');
-
   const rect = anchorEl.getBoundingClientRect();
   const pRect = pop.getBoundingClientRect();
-  const margin = 10;
-  let left = align === 'right' ? rect.right - pRect.width : rect.left;
-  left = Math.max(margin, Math.min(left, window.innerWidth - pRect.width - margin));
-  let top = rect.bottom + 8;
+  const margin = 12;
+  let left = Math.max(margin, Math.min(rect.right - pRect.width, window.innerWidth - pRect.width - margin));
+  let top = rect.bottom + 6;
   let originY = 'top';
   if (top + pRect.height > window.innerHeight - margin) {
-    top = Math.max(margin, rect.top - pRect.height - 8);
+    top = Math.max(margin, rect.top - pRect.height - 6);
     originY = 'bottom';
   }
-  pop.style.transformOrigin = `${originY} ${align === 'right' ? 'right' : 'left'}`;
+  pop.style.transformOrigin = `${originY} right`;
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
 }
@@ -250,7 +260,7 @@ function openModal(title, bodyHtml, footHtml, onBind) {
   modal.innerHTML = `
     <div class="modal-head">
       <h3 id="modalTitle">${esc(title)}</h3>
-      <button type="button" class="icon-btn ghost tap" data-close-modal aria-label="${esc(t('common.cancel'))}">${ICONS.close}</button>
+      <button type="button" class="icon-ghost tap" data-close-modal aria-label="${esc(t('common.cancel'))}">${ICONS.close}</button>
     </div>
     <div class="modal-body">${bodyHtml}</div>
     <div class="modal-foot">${footHtml}</div>
@@ -260,7 +270,6 @@ function openModal(title, bodyHtml, footHtml, onBind) {
   if (!modal.open) modal.showModal();
 }
 
-// Mandatory Safari fallback for <dialog closedby="any">
 const modalEl = document.getElementById('modal');
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   modalEl.addEventListener('click', (event) => {
@@ -312,100 +321,147 @@ function computeMetrics() {
   const unreadCount = state.notifications.filter((n) => !n.readBy?.includes(actorName)).length;
 
   return {
-    bcaNet,
-    safeCash,
-    totalCC,
-    totalInst,
-    totalDebt,
-    totalInitialDebt,
-    paidOffTotal,
-    minPayCC,
-    monthlyInst,
-    minMonthlyDebt,
-    activeSubsMonthly,
-    totalSubsMonthly,
-    killSavingsMonthly,
-    pendingReimburse,
-    rekanGiftSpent,
-    kidsGiftSpent,
-    paidIncomeTotal,
-    pipelineIncomeTotal,
-    realExpenseTotal,
-    noNewDebtDays,
-    unreadCount,
+    bcaNet, safeCash, totalCC, totalInst, totalDebt, totalInitialDebt, paidOffTotal,
+    minPayCC, monthlyInst, minMonthlyDebt, activeSubsMonthly, totalSubsMonthly, killSavingsMonthly,
+    pendingReimburse, rekanGiftSpent, kidsGiftSpent, paidIncomeTotal, pipelineIncomeTotal,
+    realExpenseTotal, noNewDebtDays, unreadCount,
     opaBreached: state.accounts.bcaGross < state.accounts.opaEscrowLocked
   };
 }
 
-// --- Login Gate ---
+// --- Login Gate (Email -> Password OR OTP once -> Create permanent password) ---
 function renderLogin() {
   const gate = document.getElementById('loginGate');
   const rendered = getRenderedScheme();
+  const slotBadge = (label, hasPwd, locked) => {
+    const active = hasPwd || locked;
+    return `<span class="chip ${active ? 'sage' : ''}">${ICONS.lock} ${esc(label)}: ${esc(active ? t('login.slotActive') : t('login.slotOpen'))}</span>`;
+  };
+
+  let bodyHtml = '';
+  if (loginStep === 'email') {
+    bodyHtml = `
+      <form id="emailForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="loginEmailIn">${esc(t('login.emailLabel'))}</label>
+          <input id="loginEmailIn" type="email" required autocomplete="email" value="${esc(loginEmail)}" placeholder="${esc(t('login.emailPlaceholder'))}" />
+        </div>
+        ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
+        <button type="submit" class="btn btn-primary btn-lg full tap" ${loginBusy ? 'disabled' : ''}>
+          ${esc(loginBusy ? t('login.checking') : t('login.continueBtn'))}
+        </button>
+      </form>
+    `;
+  } else if (loginStep === 'password') {
+    bodyHtml = `
+      <form id="pwdForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="meta">${esc(loginEmail)}</div>
+        <div class="field">
+          <label for="loginPwdIn">${esc(t('login.passwordLabel'))}</label>
+          <input id="loginPwdIn" type="password" required autocomplete="current-password" placeholder="${esc(t('login.passwordPlaceholder'))}" />
+        </div>
+        ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
+        <button type="submit" class="btn btn-primary btn-lg full tap" ${loginBusy ? 'disabled' : ''}>
+          ${esc(loginBusy ? t('login.signingIn') : t('login.signInBtn'))}
+        </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="link-btn" id="backEmailBtn">${esc(t('login.changeEmail'))}</button>
+          <button type="button" class="link-btn" id="forgotOtpBtn">${esc(t('login.forgotBtn'))}</button>
+        </div>
+      </form>
+    `;
+  } else if (loginStep === 'otp') {
+    bodyHtml = `
+      <form id="otpForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="meta">${esc(t('login.sentHint', { email: loginEmail }))}</div>
+        ${loginDevOtp ? `
+          <div class="dev-otp-box">
+            <span>${esc(t('login.devOtpTitle'))}</span>
+            <strong class="mono" style="font-size:15px;">${esc(loginDevOtp)}</strong>
+          </div>
+        ` : ''}
+        <div class="field">
+          <label for="loginOtpIn">${esc(t('login.otpLabel'))}</label>
+          <input id="loginOtpIn" class="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" />
+        </div>
+        ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
+        <button type="submit" class="btn btn-primary btn-lg full tap" ${loginBusy ? 'disabled' : ''}>
+          ${esc(loginBusy ? t('login.verifying') : t('login.verifyOtpBtn'))}
+        </button>
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <button type="button" class="link-btn" id="backEmailBtn">${esc(t('login.changeEmail'))}</button>
+          <button type="button" class="link-btn" id="resendOtpBtn">${esc(t('login.resendCode'))}</button>
+        </div>
+      </form>
+    `;
+  } else if (loginStep === 'set-password') {
+    bodyHtml = `
+      <form id="setPwdForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="meta">${esc(t('login.setupDesc', { email: loginEmail }))}</div>
+        <div class="field">
+          <label for="newPwdIn">${esc(t('login.newPasswordLabel'))}</label>
+          <input id="newPwdIn" type="password" required minlength="8" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="confirmPwdIn">${esc(t('login.confirmPasswordLabel'))}</label>
+          <input id="confirmPwdIn" type="password" required minlength="8" autocomplete="new-password" />
+        </div>
+        ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
+        <button type="submit" class="btn btn-primary btn-lg full tap" ${loginBusy ? 'disabled' : ''}>
+          ${esc(loginBusy ? t('login.savingPassword') : t('login.savePasswordBtn'))}
+        </button>
+      </form>
+    `;
+  }
+
   gate.innerHTML = `
     <div class="login-card">
-      <div class="login-top">
+      <div class="login-head">
         <div style="display:flex;align-items:center;gap:10px;">
           <div class="brand-mark" aria-hidden="true">F</div>
           <div>
-            <strong style="font-size:15px;">FIBY 2027</strong>
-            <div class="muted" style="font-size:11.5px;">${esc(t('brandSub'))}</div>
+            <strong style="font-size:14px;">FIBY 2027</strong>
+            <div class="meta">${esc(t('brandSub'))}</div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="pill-btn tap" id="loginLangBtn" style="height:34px;padding:0 11px;">${lang.toUpperCase()}</button>
-          <button type="button" class="icon-btn tap" id="loginThemeBtn" style="width:34px;height:34px;">${rendered === 'dark' ? ICONS.sun : ICONS.moon}</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="sb-seg">
+            <button type="button" class="sb-seg-btn tap ${lang === 'id' ? 'active' : ''}" data-login-lang="id">ID</button>
+            <button type="button" class="sb-seg-btn tap ${lang === 'en' ? 'active' : ''}" data-login-lang="en">EN</button>
+          </div>
+          <button type="button" class="sb-icon-btn tap" id="loginThemeBtn" aria-label="Theme">${rendered === 'dark' ? ICONS.sun : ICONS.moon}</button>
         </div>
       </div>
 
       <div>
-        <h1 style="font-size:20px;font-weight:800;">${esc(t('login.title'))}</h1>
-        <p class="muted" style="margin:6px 0 0;">${esc(t('login.desc'))}</p>
+        <h1 class="login-title">${esc(loginStep === 'set-password' ? t('login.setupTitle') : t('login.title'))}</h1>
+        <p class="meta" style="margin-top:4px;">${esc(t('login.desc'))}</p>
       </div>
 
       <div class="login-slots">
-        <span class="chip ${authInfo.slots.alfinLocked ? 'sage' : ''}">${ICONS.lock} ${esc(t('login.slotAlfin'))}: ${esc(authInfo.slots.alfinLocked ? t('login.slotLocked') : t('login.slotOpen'))}</span>
-        <span class="chip ${authInfo.slots.rubyLocked ? 'sage' : ''}">${ICONS.lock} ${esc(t('login.slotRuby'))}: ${esc(authInfo.slots.rubyLocked ? t('login.slotLocked') : t('login.slotOpen'))}</span>
+        ${slotBadge(t('login.slotAlfin'), authInfo.slots.alfinHasPassword, authInfo.slots.alfinLocked)}
+        ${slotBadge(t('login.slotRuby'), authInfo.slots.rubyHasPassword, authInfo.slots.rubyLocked)}
       </div>
 
-      ${loginStep === 'email' ? `
-        <form id="emailForm" style="display:flex;flex-direction:column;gap:12px;">
-          <div class="field">
-            <label for="loginEmailIn">${esc(t('login.emailLabel'))}</label>
-            <input id="loginEmailIn" type="email" required autocomplete="email" value="${esc(loginEmail)}" placeholder="${esc(t('login.emailPlaceholder'))}" />
-          </div>
-          ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
-          <button type="submit" class="btn primary full tap" ${loginBusy ? 'disabled' : ''}>
-            ${esc(loginBusy ? t('login.sending') : t('login.sendCode'))}
-          </button>
-        </form>
-      ` : `
-        <form id="otpForm" style="display:flex;flex-direction:column;gap:12px;">
-          <div class="muted">${esc(t('login.sentHint', { email: loginEmail }))}</div>
-          ${loginDevOtp ? `
-            <div class="dev-otp-box">
-              <span>${esc(t('login.devOtpTitle'))}</span>
-              <strong class="mono" style="font-size:15px;">${esc(loginDevOtp)}</strong>
-            </div>
-          ` : ''}
-          <div class="field">
-            <label for="loginOtpIn">${esc(t('login.otpLabel'))}</label>
-            <input id="loginOtpIn" class="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" />
-          </div>
-          ${loginError ? `<div class="error-text" role="alert">${esc(loginError)}</div>` : ''}
-          <button type="submit" class="btn primary full tap" ${loginBusy ? 'disabled' : ''}>
-            ${esc(loginBusy ? t('login.verifying') : t('login.verifyBtn'))}
-          </button>
-          <div style="display:flex;justify-content:space-between;gap:8px;">
-            <button type="button" class="btn sm tap" id="backEmailBtn">${esc(t('login.changeEmail'))}</button>
-            <button type="button" class="btn sm tap" id="resendOtpBtn">${esc(t('login.resendCode'))}</button>
-          </div>
-        </form>
-      `}
+      ${bodyHtml}
     </div>
   `;
 
-  gate.querySelector('#loginLangBtn').addEventListener('click', toggleLang);
+  gate.querySelectorAll('[data-login-lang]').forEach((b) => b.addEventListener('click', () => {
+    lang = b.dataset.loginLang;
+    saveLang(lang);
+    document.documentElement.lang = lang;
+    renderLogin();
+  }));
   gate.querySelector('#loginThemeBtn').addEventListener('click', () => { toggleQuickTheme(); renderLogin(); });
+
+  const backBtn = gate.querySelector('#backEmailBtn');
+  if (backBtn) backBtn.addEventListener('click', () => {
+    loginStep = 'email';
+    loginDevOtp = '';
+    loginError = '';
+    renderLogin();
+  });
 
   const emailForm = gate.querySelector('#emailForm');
   if (emailForm) {
@@ -415,17 +471,81 @@ function renderLogin() {
       loginError = '';
       loginBusy = true;
       renderLogin();
-      const res = await api('/api/auth/request-otp', {
+
+      const res = await api('/api/auth/check-email', {
+        method: 'POST',
+        body: JSON.stringify({ email: loginEmail })
+      });
+      if (!res.ok) {
+        loginBusy = false;
+        loginError = res.data.error || 'Email rejected.';
+        renderLogin();
+        return;
+      }
+
+      if (res.data.hasPassword) {
+        loginBusy = false;
+        loginStep = 'password';
+        renderLogin();
+        gate.querySelector('#loginPwdIn')?.focus();
+        return;
+      }
+
+      // First-time user: send OTP right away to lock slot & create custom password
+      const otpRes = await api('/api/auth/request-otp', {
         method: 'POST',
         body: JSON.stringify({ email: loginEmail, lang })
       });
       loginBusy = false;
-      if (!res.ok) {
-        loginError = res.data.error || 'Failed to send OTP.';
+      if (!otpRes.ok) {
+        loginError = otpRes.data.error || 'Failed to send OTP.';
         renderLogin();
         return;
       }
-      loginDevOtp = res.data.devOtp || '';
+      loginDevOtp = otpRes.data.devOtp || '';
+      loginStep = 'otp';
+      renderLogin();
+      gate.querySelector('#loginOtpIn')?.focus();
+    });
+  }
+
+  const pwdForm = gate.querySelector('#pwdForm');
+  if (pwdForm) {
+    pwdForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = gate.querySelector('#loginPwdIn').value;
+      loginError = '';
+      loginBusy = true;
+      renderLogin();
+      const res = await api('/api/auth/login-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: loginEmail, password })
+      });
+      loginBusy = false;
+      if (!res.ok) {
+        loginError = res.data.error || 'Wrong password.';
+        renderLogin();
+        return;
+      }
+      loginStep = 'email';
+      await bootstrapSession();
+    });
+
+    gate.querySelector('#forgotOtpBtn').addEventListener('click', async () => {
+      loginError = '';
+      loginBusy = true;
+      renderLogin();
+      const otpRes = await api('/api/auth/request-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email: loginEmail, lang })
+      });
+      loginBusy = false;
+      if (!otpRes.ok) {
+        loginError = otpRes.data.error || 'Failed to send OTP.';
+        renderLogin();
+        return;
+      }
+      loginDevOtp = otpRes.data.devOtp || '';
       loginStep = 'otp';
       renderLogin();
       gate.querySelector('#loginOtpIn')?.focus();
@@ -446,48 +566,74 @@ function renderLogin() {
       });
       loginBusy = false;
       if (!res.ok) {
-        loginError = res.data.error || 'Invalid code.';
+        loginError = res.data.error || 'Invalid OTP.';
         renderLogin();
         return;
       }
       loginDevOtp = '';
-      loginStep = 'email';
-      await bootstrapSession();
+      loginSetupToken = res.data.setupToken || '';
+      loginStep = 'set-password';
+      renderLogin();
+      gate.querySelector('#newPwdIn')?.focus();
     });
 
-    gate.querySelector('#backEmailBtn').addEventListener('click', () => {
-      loginStep = 'email';
-      loginDevOtp = '';
-      loginError = '';
-      renderLogin();
-    });
     gate.querySelector('#resendOtpBtn').addEventListener('click', async () => {
       loginError = '';
-      const res = await api('/api/auth/request-otp', {
+      const otpRes = await api('/api/auth/request-otp', {
         method: 'POST',
         body: JSON.stringify({ email: loginEmail, lang })
       });
-      if (!res.ok) loginError = res.data.error || 'Failed to resend.';
+      if (!otpRes.ok) loginError = otpRes.data.error || 'Failed to resend OTP.';
       else {
-        loginDevOtp = res.data.devOtp || '';
+        loginDevOtp = otpRes.data.devOtp || '';
         toast(t('login.sentHint', { email: loginEmail }));
       }
       renderLogin();
     });
   }
+
+  const setPwdForm = gate.querySelector('#setPwdForm');
+  if (setPwdForm) {
+    setPwdForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = gate.querySelector('#newPwdIn').value;
+      const confirmPassword = gate.querySelector('#confirmPwdIn').value;
+      if (password.length < 8) { loginError = t('login.passwordShort'); renderLogin(); return; }
+      if (password !== confirmPassword) { loginError = t('login.passwordMismatch'); renderLogin(); return; }
+      loginError = '';
+      loginBusy = true;
+      renderLogin();
+      const res = await api('/api/auth/set-password', {
+        method: 'POST',
+        body: JSON.stringify({ setupToken: loginSetupToken, password, confirmPassword })
+      });
+      loginBusy = false;
+      if (!res.ok) {
+        loginError = res.data.error || 'Could not save password.';
+        renderLogin();
+        return;
+      }
+      loginSetupToken = '';
+      loginStep = 'email';
+      await bootstrapSession();
+    });
+  }
 }
 
-// --- Authenticated Chrome & Views ---
+// --- Chrome & Views ---
 function renderChrome(m) {
   document.documentElement.lang = lang;
   document.getElementById('brandSub').textContent = t('brandSub');
   document.getElementById('collapseLabel').textContent = t('collapseSidebar');
-  document.getElementById('langBtn').textContent = lang.toUpperCase();
   document.getElementById('screenshotBtn').innerHTML = `${ICONS.camera}<span>${esc(t('addScreenshot'))}</span>`;
+  document.getElementById('screenshotIconBtn').innerHTML = ICONS.camera;
   document.getElementById('pageTitle').textContent = t(`nav.${activeView}`);
-  document.getElementById('pageSub').textContent = t('overview.subtitle');
-  updateThemeButton();
+  updateThemeIcons();
   updateInstallButton();
+
+  document.querySelectorAll('#sbLangSeg [data-lang-set]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.langSet === lang);
+  });
 
   const sideNav = document.getElementById('sideNav');
   sideNav.innerHTML = NAV_IDS.map((item) => {
@@ -502,7 +648,6 @@ function renderChrome(m) {
       </button>
     `;
   }).join('');
-
   sideNav.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeView = btn.dataset.nav;
@@ -519,29 +664,28 @@ function renderChrome(m) {
     </button>
   `).join('');
   bottomNav.querySelectorAll('[data-bnav]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeView = btn.dataset.bnav;
-      render();
-    });
+    btn.addEventListener('click', () => { activeView = btn.dataset.bnav; render(); });
   });
 
   const user = authInfo.user || { displayName: 'Alfin', email: '' };
   document.getElementById('sidebarUser').innerHTML = `
-    <div class="sidebar-user-meta">
+    <div class="sb-user-meta">
       <strong>${esc(user.displayName)}</strong>
       <span>${esc(user.email)}</span>
     </div>
-    <button type="button" class="icon-btn ghost tap" id="logoutBtn" title="${esc(t('signOut'))}" aria-label="${esc(t('signOut'))}">${ICONS.logout}</button>
+    <button type="button" class="icon-ghost tap" id="logoutBtn" title="${esc(t('signOut'))}" aria-label="${esc(t('signOut'))}">${ICONS.logout}</button>
   `;
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });
+    setStoredToken('');
     authInfo.authenticated = false;
     authInfo.user = null;
+    loginStep = 'email';
     renderRoot();
   });
 
   const badge = document.getElementById('bellBadge');
-  badge.textContent = m.unreadCount;
+  badge.textContent = m.unreadCount > 9 ? '9+' : String(m.unreadCount);
   badge.hidden = m.unreadCount === 0;
 }
 
@@ -551,8 +695,8 @@ function renderOverview(m) {
 
   return `
     ${m.opaBreached ? `
-      <div class="banner stagger-item" style="--i:0">
-        <div>${ICONS.lock}</div>
+      <div class="banner">
+        <span class="banner-icon">${ICONS.lock}</span>
         <div>
           <strong>${esc(t('overview.opaBreachTitle'))}</strong>
           ${esc(t('overview.opaBreachBody', { bca: money(state.accounts.bcaGross), opa: money(state.accounts.opaEscrowLocked) }))}
@@ -561,7 +705,8 @@ function renderOverview(m) {
     ` : ''}
 
     ${liquidityGap > 0 ? `
-      <div class="banner stagger-item" style="--i:0">
+      <div class="banner">
+        <span class="banner-icon">${ICONS.alert}</span>
         <div>
           <strong>${esc(t('overview.liquidityTitle'))}</strong>
           ${esc(t('overview.liquidityBody', { minPay: money(m.minPayCC), gap: money(liquidityGap), cash: money(m.safeCash) }))}
@@ -569,96 +714,92 @@ function renderOverview(m) {
       </div>
     ` : ''}
 
-    <div class="grid grid-3">
-      <div class="card hero-card stagger-item" style="--i:1">
+    <div class="grid grid-hero">
+      <div class="card hero-card">
         <div class="card-head">
-          <span class="metric-title">${esc(t('overview.safeCash'))}</span>
-          <button class="btn sm btn-hero tap" data-action="edit-balances">${esc(t('overview.editBalance'))}</button>
+          <span class="card-label">${esc(t('overview.safeCash'))}</span>
+          <button class="btn btn-sm btn-hero tap" data-action="edit-balances">${esc(t('overview.editBalance'))}</button>
         </div>
-        <div class="kpi lg">${esc(money(m.safeCash))}</div>
-        <div class="muted">${esc(t('overview.bcaNet'))} ${esc(money(m.bcaNet))} • ${esc(t('overview.mandiriDebit'))} ${esc(money(state.accounts.mandiriDebit))}</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+        <div class="kpi-val">${esc(money(m.safeCash))}</div>
+        <div class="meta">${esc(t('overview.bcaNet'))} ${esc(money(m.bcaNet))} • ${esc(t('overview.mandiriDebit'))} ${esc(money(state.accounts.mandiriDebit))}</div>
+        <div class="chip-row">
           <span class="chip">${ICONS.lock} ${esc(t('overview.opaLocked'))} ${esc(moneyShort(state.accounts.opaEscrowLocked))}</span>
           <span class="chip">${esc(t('overview.bcaGross'))} ${esc(moneyShort(state.accounts.bcaGross))}</span>
         </div>
       </div>
 
-      <div class="card alert-border stagger-item" style="--i:2">
+      <div class="card alert-border">
         <div class="card-head">
-          <span class="metric-title">${esc(t('overview.totalDebt'))}</span>
+          <span class="card-label">${esc(t('overview.totalDebt'))}</span>
           <span class="chip burgundy">${esc(t('overview.debtChip'))}</span>
         </div>
-        <div class="kpi lg">${esc(money(m.totalDebt))}</div>
-        <div class="muted">${esc(t('overview.ccShort'))} ${esc(moneyShort(m.totalCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.totalInst))}</div>
+        <div class="kpi-val">${esc(money(m.totalDebt))}</div>
+        <div class="meta">${esc(t('overview.ccShort'))} ${esc(moneyShort(m.totalCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.totalInst))}</div>
         <div class="bar-track"><div class="bar-fill" data-pct="${pctPaid.toFixed(2)}"></div></div>
-        <div class="muted">${esc(t('overview.paidOffProgress', { pct: pctPaid.toFixed(1), total: moneyShort(m.totalInitialDebt) }))}</div>
+        <div class="meta">${esc(t('overview.paidOffProgress', { pct: pctPaid.toFixed(1), total: moneyShort(m.totalInitialDebt) }))}</div>
       </div>
 
-      <div class="card stagger-item" style="--i:3">
+      <div class="card">
         <div class="card-head">
-          <span class="metric-title">${esc(t('overview.monthlyRequired'))}</span>
+          <span class="card-label">${esc(t('overview.monthlyRequired'))}</span>
           <span class="chip amber">${esc(t('overview.dueDaysChip'))}</span>
         </div>
-        <div class="kpi lg">${esc(money(m.minMonthlyDebt))}</div>
-        <div class="muted">${esc(t('overview.minPayCcShort'))} ${esc(moneyShort(m.minPayCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.monthlyInst))}</div>
-        <div class="muted">${esc(t('overview.subActiveLine', { active: money(m.activeSubsMonthly), saved: money(m.killSavingsMonthly) }))}</div>
+        <div class="kpi-val">${esc(money(m.minMonthlyDebt))}</div>
+        <div class="meta">${esc(t('overview.minPayCcShort'))} ${esc(moneyShort(m.minPayCC))} • ${esc(t('overview.phoneShort'))} ${esc(moneyShort(m.monthlyInst))}</div>
+        <div class="meta">${esc(t('overview.subActiveLine', { active: money(m.activeSubsMonthly), saved: money(m.killSavingsMonthly) }))}</div>
       </div>
     </div>
 
-    <div class="grid grid-4">
-      <div class="card stagger-item" style="--i:4">
-        <span class="metric-title">${esc(t('overview.omaQTitle'))}</span>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span class="kpi sm">100%</span>
-          <span class="chip sage">${esc(state.guardrails.omaQFunded ? t('overview.omaQFunded') : t('overview.omaQPending'))}</span>
-        </div>
-        <div class="muted">${esc(t('overview.omaQNote', { amt: money(state.guardrails.omaQMonthlyBudget) }))}</div>
+    <div class="grid grid-kpi">
+      <div class="card">
+        <span class="card-label">${esc(t('overview.omaQTitle'))}</span>
+        <div class="kpi-sm">100%</div>
+        <div class="chip-row"><span class="chip sage">${esc(state.guardrails.omaQFunded ? t('overview.omaQFunded') : t('overview.omaQPending'))}</span></div>
+        <div class="meta">${esc(t('overview.omaQNote', { amt: money(state.guardrails.omaQMonthlyBudget) }))}</div>
       </div>
 
-      <div class="card stagger-item" style="--i:5">
-        <span class="metric-title">${esc(t('overview.reimburseTitle'))}</span>
-        <div class="kpi sm">${esc(money(m.pendingReimburse))}</div>
-        <div class="muted">${esc(t('overview.reimburseNote'))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('overview.reimburseTitle'))}</span>
+        <div class="kpi-sm">${esc(money(m.pendingReimburse))}</div>
+        <div class="meta">${esc(t('overview.reimburseNote'))}</div>
       </div>
 
-      <div class="card stagger-item" style="--i:6">
-        <span class="metric-title">${esc(t('overview.rekanGiftTitle'))}</span>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span class="kpi sm">${esc(money(m.rekanGiftSpent))}</span>
-          <span class="chip ${m.rekanGiftSpent > 0 ? 'burgundy' : 'sage'}">${esc(m.rekanGiftSpent > 0 ? t('overview.breach') : t('overview.safe'))}</span>
-        </div>
-        <div class="muted">${esc(t('overview.kidsGiftNote', { spent: money(m.kidsGiftSpent), limit: money(state.guardrails.kidsGiftMonthlyBudget) }))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('overview.rekanGiftTitle'))}</span>
+        <div class="kpi-sm">${esc(money(m.rekanGiftSpent))}</div>
+        <div class="chip-row"><span class="chip ${m.rekanGiftSpent > 0 ? 'burgundy' : 'sage'}">${esc(m.rekanGiftSpent > 0 ? t('overview.breach') : t('overview.safe'))}</span></div>
+        <div class="meta">${esc(t('overview.kidsGiftNote', { spent: money(m.kidsGiftSpent), limit: money(state.guardrails.kidsGiftMonthlyBudget) }))}</div>
       </div>
 
-      <div class="card stagger-item" style="--i:7">
-        <span class="metric-title">${esc(t('overview.streakTitle'))}</span>
-        <div class="kpi sm">${esc(t('overview.streakUnit', { days: m.noNewDebtDays }))}</div>
-        <div class="muted">${esc(t('overview.streakSince', { date: state.guardrails.noNewDebtSince }))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('overview.streakTitle'))}</span>
+        <div class="kpi-sm">${esc(t('overview.streakUnit', { days: m.noNewDebtDays }))}</div>
+        <div class="meta">${esc(t('overview.streakSince', { date: state.guardrails.noNewDebtSince }))}</div>
       </div>
     </div>
 
     <div class="section-head">
       <h2 class="section-title">${esc(t('overview.debtTracker'))}</h2>
-      <button class="btn sm tap" data-goto="debts">${esc(t('overview.manageDebts'))}</button>
+      <button class="btn btn-secondary btn-sm tap" data-goto="debts">${esc(t('overview.manageDebts'))}</button>
     </div>
     <div class="grid grid-2">
-      ${state.debts.map((d, idx) => renderDebtCard(d, idx, true)).join('')}
+      ${state.debts.map((d) => renderDebtCard(d, true)).join('')}
     </div>
   `;
 }
 
-function renderDebtCard(d, idx, compact = false) {
+function renderDebtCard(d, compact = false) {
   const pctPaid = d.initialBalance > 0 ? ((d.initialBalance - d.balance) / d.initialBalance) * 100 : 0;
   const utilPct = d.limit ? (d.balance / d.limit) * 100 : 0;
   const leftLimit = d.limit ? Math.max(0, d.limit - d.balance) : 0;
   const isDone = d.balance <= 0;
 
   return `
-    <div class="card ${!isDone && d.type === 'cc' && utilPct > 90 ? 'alert-border' : ''} stagger-item" style="--i:${idx}">
+    <div class="card ${!isDone && d.type === 'cc' && utilPct > 90 ? 'alert-border' : ''}">
       <div class="card-head">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong>${esc(d.name)}</strong>
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:0.875rem;">${esc(d.name)}</strong>
             ${isDone
               ? `<span class="chip sage">${esc(t('debts.paidChip'))}</span>`
               : d.type === 'cc'
@@ -666,14 +807,14 @@ function renderDebtCard(d, idx, compact = false) {
                 : `<span class="chip amber">${esc(t('debts.installmentChip', { paid: d.paidCount, total: d.totalCount }))}</span>`
             }
           </div>
-          <div class="muted" style="margin-top:3px;">${esc(t('debts.dueOn', { day: d.dueDay, date: d.nextDue }))}</div>
+          <div class="meta" style="margin-top:2px;">${esc(t('debts.dueOn', { day: d.dueDay, date: d.nextDue }))}</div>
         </div>
-        <button class="icon-btn ghost tap" data-menu-debt="${d.id}" aria-label="${esc(d.name)}">${ICONS.dots}</button>
+        <button class="icon-ghost tap" data-menu-debt="${d.id}" aria-label="${esc(d.name)}">${ICONS.dots}</button>
       </div>
 
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div class="kpi sm">${esc(money(d.balance))}</div>
-        <div class="muted">${esc(t('debts.ofTotal', { total: money(d.initialBalance) }))}</div>
+        <div class="kpi-sm">${esc(money(d.balance))}</div>
+        <div class="meta">${esc(t('debts.ofTotal', { total: money(d.initialBalance) }))}</div>
       </div>
 
       <div class="bar-track">
@@ -681,16 +822,16 @@ function renderDebtCard(d, idx, compact = false) {
       </div>
 
       ${d.type === 'cc'
-        ? `<div class="muted">${esc(t('debts.ccDetails', { limit: moneyShort(d.limit), left: money(leftLimit), min: money(d.minPay) }))}</div>`
-        : `<div class="muted">${esc(t('debts.phoneDetails', { monthly: money(d.monthly), left: Math.max(0, d.totalCount - d.paidCount) }))}</div>`
+        ? `<div class="meta">${esc(t('debts.ccDetails', { limit: moneyShort(d.limit), left: money(leftLimit), min: money(d.minPay) }))}</div>`
+        : `<div class="meta">${esc(t('debts.phoneDetails', { monthly: money(d.monthly), left: Math.max(0, d.totalCount - d.paidCount) }))}</div>`
       }
 
       ${!compact && d.subInstallments?.length ? `
-        <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);font-size:12px;">
-          <div class="muted" style="font-weight:600;margin-bottom:4px;">${esc(t('debts.subInstallments'))}</div>
+        <div class="sub-list">
+          <div style="font-weight:600;color:var(--ink);">${esc(t('debts.subInstallments'))}</div>
           ${d.subInstallments.map((s) => `
-            <div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0;">
-              <span>${esc(s.name)} • ${s.paidCount}/${s.totalCount}</span>
+            <div class="sub-line">
+              <span>${esc(s.name)} (${s.paidCount}/${s.totalCount})</span>
               <span class="mono">${esc(money(s.monthly))}/bln</span>
             </div>
           `).join('')}
@@ -699,8 +840,8 @@ function renderDebtCard(d, idx, compact = false) {
 
       ${!compact ? `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:2px;">
-          <span class="muted">${esc(d.note || '')}</span>
-          <button class="btn sm primary tap" data-pay-debt="${d.id}" ${isDone ? 'disabled' : ''}>${esc(t('debts.payBtn'))}</button>
+          <span class="meta">${esc(d.note || '')}</span>
+          <button class="btn btn-primary btn-sm tap" data-pay-debt="${d.id}" ${isDone ? 'disabled' : ''}>${esc(t('debts.payBtn'))}</button>
         </div>
       ` : ''}
     </div>
@@ -713,18 +854,18 @@ function renderDebts(m) {
   const savedMonths = Math.max(0, monthsMin - monthsExtra);
 
   return `
-    <div class="card elevated stagger-item" style="--i:0">
+    <div class="card subtle">
       <div class="card-head">
         <h2 class="section-title">${esc(t('debts.snowballTitle'))}</h2>
         <span class="chip sage">${esc(t('debts.savedMonths', { n: savedMonths }))}</span>
       </div>
-      <div class="muted">${esc(t('debts.extraPrompt'))} <strong style="color:var(--ink-primary);">${esc(money(extraPayMonthly))}</strong></div>
+      <div class="meta">${esc(t('debts.extraPrompt'))} <strong style="color:var(--ink);">${esc(money(extraPayMonthly))}</strong></div>
       <input id="extraRange" type="range" min="0" max="10000000" step="250000" value="${extraPayMonthly}" style="width:100%;" />
-      <div class="muted">${esc(t('debts.estimateNote', { min: monthsMin, extra: monthsExtra }))}</div>
+      <div class="meta">${esc(t('debts.estimateNote', { min: monthsMin, extra: monthsExtra }))}</div>
     </div>
 
     <div class="grid grid-2">
-      ${state.debts.map((d, idx) => renderDebtCard(d, idx, false)).join('')}
+      ${state.debts.map((d) => renderDebtCard(d, false)).join('')}
     </div>
   `;
 }
@@ -733,25 +874,25 @@ function renderIncome(m) {
   const stages = ['Deal', 'Invoiced', 'Paid'];
   return `
     <div class="grid grid-3">
-      <div class="card stagger-item" style="--i:0">
-        <span class="metric-title">${esc(t('income.activeCash'))}</span>
-        <div class="kpi">${esc(money(m.paidIncomeTotal))}</div>
-        <div class="muted">${esc(t('income.activeCashNote'))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('income.activeCash'))}</span>
+        <div class="kpi-val">${esc(money(m.paidIncomeTotal))}</div>
+        <div class="meta">${esc(t('income.activeCashNote'))}</div>
       </div>
-      <div class="card stagger-item" style="--i:1">
-        <span class="metric-title">${esc(t('income.pipeline'))}</span>
-        <div class="kpi">${esc(money(m.pipelineIncomeTotal))}</div>
-        <div class="muted">${esc(t('income.pipelineNote'))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('income.pipeline'))}</span>
+        <div class="kpi-val">${esc(money(m.pipelineIncomeTotal))}</div>
+        <div class="meta">${esc(t('income.pipelineNote'))}</div>
       </div>
-      <div class="card stagger-item" style="--i:2;justify-content:center;align-items:flex-start;">
-        <span class="metric-title">${esc(t('income.addTitle'))}</span>
-        <button class="btn primary tap" data-action="add-income">${esc(t('income.addBtn'))}</button>
+      <div class="card" style="justify-content:center;align-items:flex-start;">
+        <span class="card-label">${esc(t('income.addTitle'))}</span>
+        <button class="btn btn-primary btn-sm tap" data-action="add-income">${esc(t('income.addBtn'))}</button>
       </div>
     </div>
 
     <div class="list">
-      ${state.incomes.map((inc, idx) => `
-        <div class="row stagger-item" style="--i:${idx}">
+      ${state.incomes.map((inc) => `
+        <div class="row">
           <div class="row-main">
             <div class="row-title">
               <span>${esc(inc.source)}</span>
@@ -760,19 +901,19 @@ function renderIncome(m) {
             </div>
             <div class="row-meta">
               <span>${esc(inc.date)}</span>
-              <span>${esc(inc.stream)}</span>
+              <span>• ${esc(inc.stream)}</span>
               ${inc.note ? `<span>• ${esc(inc.note)}</span>` : ''}
             </div>
           </div>
           <div class="row-right">
             <strong class="mono">${esc(money(inc.amount))}</strong>
-            <select class="btn sm" data-income-status="${inc.id}" aria-label="${esc(inc.source)}">
+            <select class="btn btn-secondary btn-sm" data-income-status="${inc.id}" aria-label="${esc(inc.source)}">
               ${stages.map((s) => `<option value="${s}" ${inc.status === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
-            <button class="icon-btn ghost tap" data-menu-income="${inc.id}" aria-label="${esc(inc.source)}">${ICONS.dots}</button>
+            <button class="icon-ghost tap" data-menu-income="${inc.id}" aria-label="${esc(inc.source)}">${ICONS.dots}</button>
           </div>
         </div>
-      `).join('') || `<div class="card muted">${esc(t('income.empty'))}</div>`}
+      `).join('') || `<div class="card meta">${esc(t('income.empty'))}</div>`}
     </div>
   `;
 }
@@ -788,8 +929,8 @@ function renderExpenses(m) {
   });
 
   const tagChip = (tx) => {
-    if (tx.ruleTag === 'PROTECTED_100%') return '<span class="chip sage">OMA Q 100%</span>';
-    if (tx.ruleTag === 'DEBT_PAYMENT') return '<span class="chip sage">DEBT_PAYMENT</span>';
+    if (tx.ruleTag === 'PROTECTED_100%') return '<span class="chip sage">Oma Q 100%</span>';
+    if (tx.ruleTag === 'DEBT_PAYMENT') return '<span class="chip sage">Bayar utang</span>';
     if (tx.ruleTag === 'ZERO_BUDGET_BREACH' || tx.ruleTag === 'FREEZE_VIOLATION') return `<span class="chip burgundy">${esc(tx.ruleTag)}</span>`;
     if (['REIMBURSE_PENDING', 'NEEDS_REVIEW', 'CASH_NEED_SPLIT'].includes(tx.ruleTag)) return `<span class="chip amber">${esc(tx.ruleTag)}</span>`;
     if (['INTERNAL_TRANSFER', 'PASS_THROUGH', 'PASS_THROUGH_ESCROW'].includes(tx.ruleTag)) return `<span class="chip">${esc(tx.ruleTag)}</span>`;
@@ -798,19 +939,19 @@ function renderExpenses(m) {
 
   return `
     <div class="grid grid-3">
-      <div class="card amber-border stagger-item" style="--i:0">
-        <span class="metric-title">${esc(t('expenses.pendingReimburse'))}</span>
-        <div class="kpi">${esc(money(m.pendingReimburse))}</div>
-        <div class="muted">${esc(t('expenses.pendingNote'))}</div>
+      <div class="card amber-border">
+        <span class="card-label">${esc(t('expenses.pendingReimburse'))}</span>
+        <div class="kpi-val">${esc(money(m.pendingReimburse))}</div>
+        <div class="meta">${esc(t('expenses.pendingNote'))}</div>
       </div>
-      <div class="card stagger-item" style="--i:1">
-        <span class="metric-title">${esc(t('expenses.realSpent'))}</span>
-        <div class="kpi">${esc(money(m.realExpenseTotal))}</div>
-        <div class="muted">${esc(t('expenses.realSpentNote'))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('expenses.realSpent'))}</span>
+        <div class="kpi-val">${esc(money(m.realExpenseTotal))}</div>
+        <div class="meta">${esc(t('expenses.realSpentNote'))}</div>
       </div>
-      <div class="card stagger-item" style="--i:2;justify-content:center;align-items:flex-start;">
-        <span class="metric-title">${esc(t('expenses.quickInput'))}</span>
-        <button class="btn primary tap" data-action="screenshot-open">${ICONS.camera}<span>${esc(t('expenses.quickBtn'))}</span></button>
+      <div class="card" style="justify-content:center;align-items:flex-start;">
+        <span class="card-label">${esc(t('expenses.quickInput'))}</span>
+        <button class="btn btn-primary btn-sm tap" data-action="screenshot-open">${ICONS.camera}<span>${esc(t('expenses.quickBtn'))}</span></button>
       </div>
     </div>
 
@@ -819,8 +960,8 @@ function renderExpenses(m) {
     </div>
 
     <div class="list">
-      ${filtered.map((tx, idx) => `
-        <div class="row stagger-item" style="--i:${idx}">
+      ${filtered.map((tx) => `
+        <div class="row">
           <div class="row-main">
             <div class="row-title">
               <span>${esc(tx.merchant)}</span>
@@ -829,18 +970,18 @@ function renderExpenses(m) {
             </div>
             <div class="row-meta">
               <span>${esc(tx.date)}</span>
-              <span>${esc(tx.account)}</span>
-              <span>${esc(tx.category)}</span>
+              <span>• ${esc(tx.account)}</span>
+              <span>• ${esc(tx.category)}</span>
               ${tx.reimburseStatus && tx.reimburseStatus !== 'N/A' ? `<span>• <strong>${esc(tx.reimburseStatus)}</strong></span>` : ''}
               ${tx.note ? `<span>• ${esc(tx.note)}</span>` : ''}
             </div>
           </div>
           <div class="row-right">
             <strong class="mono">${esc(money(tx.amount))}</strong>
-            <button class="icon-btn ghost tap" data-menu-tx="${tx.id}" aria-label="${esc(tx.merchant)}">${ICONS.dots}</button>
+            <button class="icon-ghost tap" data-menu-tx="${tx.id}" aria-label="${esc(tx.merchant)}">${ICONS.dots}</button>
           </div>
         </div>
-      `).join('') || `<div class="card muted">${esc(t('expenses.empty'))}</div>`}
+      `).join('') || `<div class="card meta">${esc(t('expenses.empty'))}</div>`}
     </div>
   `;
 }
@@ -848,26 +989,26 @@ function renderExpenses(m) {
 function renderSubs(m) {
   return `
     <div class="grid grid-3">
-      <div class="card stagger-item" style="--i:0">
-        <span class="metric-title">${esc(t('subs.totalMonthly'))}</span>
-        <div class="kpi">${esc(money(m.totalSubsMonthly))}</div>
-        <div class="muted">${esc(t('subs.perYear', { amt: money(m.totalSubsMonthly * 12) }))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('subs.totalMonthly'))}</span>
+        <div class="kpi-val">${esc(money(m.totalSubsMonthly))}</div>
+        <div class="meta">${esc(t('subs.perYear', { amt: money(m.totalSubsMonthly * 12) }))}</div>
       </div>
-      <div class="card stagger-item" style="--i:1">
-        <span class="metric-title">${esc(t('subs.potentialSave'))}</span>
-        <div class="kpi" style="color:var(--sage-text);">${esc(money(m.killSavingsMonthly))}</div>
-        <div class="muted">${esc(t('subs.redirectHint', { amt: money(m.killSavingsMonthly * 12) }))}</div>
+      <div class="card">
+        <span class="card-label">${esc(t('subs.potentialSave'))}</span>
+        <div class="kpi-val" style="color:var(--sage-text);">${esc(money(m.killSavingsMonthly))}</div>
+        <div class="meta">${esc(t('subs.redirectHint', { amt: money(m.killSavingsMonthly * 12) }))}</div>
       </div>
-      <div class="card stagger-item" style="--i:2;justify-content:center;align-items:flex-start;">
-        <span class="metric-title">${esc(t('subs.activeNow'))}</span>
-        <div class="kpi sm">${esc(money(m.activeSubsMonthly))}</div>
-        <button class="btn sm tap" data-action="add-sub">${esc(t('subs.addBtn'))}</button>
+      <div class="card" style="justify-content:center;align-items:flex-start;">
+        <span class="card-label">${esc(t('subs.activeNow'))}</span>
+        <div class="kpi-sm">${esc(money(m.activeSubsMonthly))}</div>
+        <button class="btn btn-secondary btn-sm tap" data-action="add-sub">${esc(t('subs.addBtn'))}</button>
       </div>
     </div>
 
     <div class="list">
-      ${state.subscriptions.map((s, idx) => `
-        <div class="row stagger-item" style="--i:${idx}">
+      ${state.subscriptions.map((s) => `
+        <div class="row">
           <div class="row-main">
             <div class="row-title">
               <span>${esc(s.name)}</span>
@@ -883,7 +1024,7 @@ function renderSubs(m) {
           </div>
           <div class="row-right">
             <strong class="mono">${esc(money(s.amount))}</strong>
-            <select class="btn sm" data-sub-status="${s.id}" aria-label="${esc(s.name)}">
+            <select class="btn btn-secondary btn-sm" data-sub-status="${s.id}" aria-label="${esc(s.name)}">
               <option value="Keep" ${s.status === 'Keep' ? 'selected' : ''}>Keep</option>
               <option value="Downgrade" ${s.status === 'Downgrade' ? 'selected' : ''}>Downgrade</option>
               <option value="Kill" ${s.status === 'Kill' ? 'selected' : ''}>Kill</option>
@@ -902,63 +1043,63 @@ function renderData() {
 
   return `
     <div class="grid grid-2">
-      <div class="card stagger-item" style="--i:0">
+      <div class="card">
         <h2 class="section-title">${esc(t('data.appearanceTitle'))}</h2>
-        <div class="segmented" role="group" aria-label="Color theme">
+        <div class="segmented" role="group" aria-label="Theme">
           <button type="button" class="seg-btn tap ${currentMode === 'system' ? 'active' : ''}" data-theme-set="system">${esc(t('data.themeSystem', { cur: sysName }))}</button>
           <button type="button" class="seg-btn tap ${currentMode === 'light' ? 'active' : ''}" data-theme-set="light">${esc(t('data.themeLight'))}</button>
           <button type="button" class="seg-btn tap ${currentMode === 'dark' ? 'active' : ''}" data-theme-set="dark">${esc(t('data.themeDark'))}</button>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;">
-          <span class="muted">${esc(t('data.langLabel'))}</span>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn sm tap ${lang === 'id' ? 'primary' : ''}" data-lang-set="id">ID (Rp)</button>
-            <button type="button" class="btn sm tap ${lang === 'en' ? 'primary' : ''}" data-lang-set="en">EN (IDR)</button>
+          <span class="meta">${esc(t('data.langLabel'))}</span>
+          <div class="sb-seg">
+            <button type="button" class="sb-seg-btn tap ${lang === 'id' ? 'active' : ''}" data-lang-set="id">ID (Rp)</button>
+            <button type="button" class="sb-seg-btn tap ${lang === 'en' ? 'active' : ''}" data-lang-set="en">EN (IDR)</button>
           </div>
         </div>
       </div>
 
-      <div class="card stagger-item" style="--i:1">
+      <div class="card">
         <h2 class="section-title">${esc(t('data.sheetTitle'))}</h2>
-        <div class="muted">${esc(t('data.sheetDesc'))}</div>
+        <div class="meta">${esc(t('data.sheetDesc'))}</div>
         <div>
-          <a class="btn tap" href="${esc(authInfo.sheetUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+          <a class="btn btn-secondary btn-sm tap" href="${esc(authInfo.sheetUrl)}" target="_blank" rel="noopener noreferrer">
             ${ICONS.external}<span>${esc(t('data.openSheet'))}</span>
           </a>
         </div>
       </div>
 
-      <div class="card stagger-item" style="--i:2">
+      <div class="card">
         <h2 class="section-title">${esc(t('data.balancesTitle'))}</h2>
-        <div class="muted">${esc(t('overview.bcaGross'))}: <strong>${esc(money(state.accounts.bcaGross))}</strong></div>
-        <div class="muted">${esc(t('overview.opaLocked'))}: <strong>${esc(money(state.accounts.opaEscrowLocked))}</strong></div>
-        <div class="muted">${esc(t('overview.mandiriDebit'))}: <strong>${esc(money(state.accounts.mandiriDebit))}</strong></div>
-        <div><button class="btn primary tap" data-action="edit-balances">${esc(t('data.updateBalances'))}</button></div>
+        <div class="meta">${esc(t('overview.bcaGross'))}: <strong>${esc(money(state.accounts.bcaGross))}</strong></div>
+        <div class="meta">${esc(t('overview.opaLocked'))}: <strong>${esc(money(state.accounts.opaEscrowLocked))}</strong></div>
+        <div class="meta">${esc(t('overview.mandiriDebit'))}: <strong>${esc(money(state.accounts.mandiriDebit))}</strong></div>
+        <div><button class="btn btn-primary btn-sm tap" data-action="edit-balances">${esc(t('data.updateBalances'))}</button></div>
       </div>
 
-      <div class="card stagger-item" style="--i:3">
+      <div class="card">
         <h2 class="section-title">${esc(t('data.backupTitle'))}</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn tap" data-action="export-csv">${ICONS.download}<span>${esc(t('data.exportCsv'))}</span></button>
-          <button class="btn tap" data-action="export-json">${ICONS.download}<span>${esc(t('data.exportJson'))}</span></button>
+          <button class="btn btn-secondary btn-sm tap" data-action="export-csv">${ICONS.download}<span>${esc(t('data.exportCsv'))}</span></button>
+          <button class="btn btn-secondary btn-sm tap" data-action="export-json">${ICONS.download}<span>${esc(t('data.exportJson'))}</span></button>
         </div>
       </div>
     </div>
 
-    <div class="card stagger-item" style="--i:4">
+    <div class="card">
       <h2 class="section-title">${esc(t('data.pwaTitle'))}</h2>
-      <div class="muted">${esc(t('data.pwaDesc'))}</div>
+      <div class="meta">${esc(t('data.pwaDesc'))}</div>
     </div>
 
-    <div class="card alert-border stagger-item" style="--i:5">
+    <div class="card alert-border">
       <h2 class="section-title">${esc(t('data.resetTitle'))}</h2>
-      <div class="muted">${esc(t('data.resetDesc'))}</div>
-      <div><button class="btn danger tap" data-action="reset-baseline">${esc(t('data.resetBtn'))}</button></div>
+      <div class="meta">${esc(t('data.resetDesc'))}</div>
+      <div><button class="btn btn-danger btn-sm tap" data-action="reset-baseline">${esc(t('data.resetBtn'))}</button></div>
     </div>
   `;
 }
 
-// --- Modals & Mutations ---
+// --- Modals ---
 function openEditBalancesModal() {
   openModal(
     t('overview.editBalance'),
@@ -967,7 +1108,7 @@ function openEditBalancesModal() {
       <div class="field"><label>${esc(t('overview.opaLocked'))}</label><input id="inOpa" type="number" step="0.01" value="${state.accounts.opaEscrowLocked}" /></div>
       <div class="field"><label>${esc(t('overview.mandiriDebit'))}</label><input id="inMandiri" type="number" step="0.01" value="${state.accounts.mandiriDebit}" /></div>
     `,
-    `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="saveBalBtn">${esc(t('common.save'))}</button>`,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="saveBalBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
       modal.querySelector('#saveBalBtn').addEventListener('click', async () => {
         const res = await api('/api/balances', {
@@ -996,7 +1137,7 @@ function openPayDebtModal(debtId) {
   openModal(
     t('debts.payModalTitle', { name: d.name }),
     `
-      <div class="muted">${esc(t('debts.currentBalance'))} <strong>${esc(money(d.balance))}</strong></div>
+      <div class="meta">${esc(t('debts.currentBalance'))} <strong>${esc(money(d.balance))}</strong></div>
       <div class="field"><label>${esc(t('debts.payAmountLabel'))}</label><input id="payAmt" type="number" step="1" value="${suggested}" /></div>
       <div class="field">
         <label>${esc(t('debts.paySourceLabel'))}</label>
@@ -1007,7 +1148,7 @@ function openPayDebtModal(debtId) {
         </select>
       </div>
     `,
-    `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="confirmPayBtn">${esc(t('debts.recordPay'))}</button>`,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="confirmPayBtn">${esc(t('debts.recordPay'))}</button>`,
     (modal) => {
       modal.querySelector('#confirmPayBtn').addEventListener('click', async () => {
         const amount = Math.max(0, Number(modal.querySelector('#payAmt').value) || 0);
@@ -1043,17 +1184,17 @@ function openScreenshotModal() {
     `
       <div class="dropzone" id="ssDropzone" tabindex="0" role="button">
         ${ICONS.upload}
-        <strong>${esc(t('screenshot.dropTitle'))}</strong>
-        <span class="muted">${esc(t('screenshot.dropSub'))}</span>
+        <strong style="font-size:0.8125rem;">${esc(t('screenshot.dropTitle'))}</strong>
+        <span class="meta">${esc(t('screenshot.dropSub'))}</span>
         <input id="ssFileInput" type="file" accept="image/*" hidden />
       </div>
 
-      <div id="ssStatus" class="muted" style="font-size:12px;">${esc(t('screenshot.privacyNote'))}</div>
-      <div class="muted" style="font-size:11.5px;">${esc(t('screenshot.osNote'))}</div>
+      <div id="ssStatus" class="meta">${esc(t('screenshot.privacyNote'))}</div>
+      <div class="meta">${esc(t('screenshot.osNote'))}</div>
 
-      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
-        <input id="ssAutoCommit" type="checkbox" checked />
+      <label class="switch-row">
         <span>${esc(t('screenshot.autoCommitLabel'))}</span>
+        <input id="ssAutoCommit" class="switch-input" type="checkbox" checked />
       </label>
 
       <div class="field">
@@ -1100,7 +1241,7 @@ function openScreenshotModal() {
       </div>
       <div class="field"><label>${esc(t('common.note'))}</label><input id="scNote" /></div>
     `,
-    `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="scSaveBtn">${esc(t('screenshot.saveToAppAndSheet'))}</button>`,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="scSaveBtn">${esc(t('screenshot.saveToAppAndSheet'))}</button>`,
     (modal) => {
       const drop = modal.querySelector('#ssDropzone');
       const fileInput = modal.querySelector('#ssFileInput');
@@ -1122,15 +1263,9 @@ function openScreenshotModal() {
               autoCommit
             })
           });
-          // Wipe client file input and reference immediately
           base64 = null;
           fileInput.value = '';
-
-          if (!res.ok) {
-            statusEl.innerHTML = `<span class="error-text">${esc(res.data.error || 'Parse failed')}</span>`;
-            return;
-          }
-
+          if (!res.ok) { statusEl.innerHTML = `<span class="error-text">${esc(res.data.error || 'Parse failed')}</span>`; return; }
           if (res.data.applied && res.data.state) {
             state = res.data.state;
             modal.close();
@@ -1138,7 +1273,6 @@ function openScreenshotModal() {
             toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.sheetPending'));
             return;
           }
-
           const ex = res.data.ocr?.extracted || {};
           if (ex.merchant) modal.querySelector('#scMerchant').value = ex.merchant;
           if (ex.amount) modal.querySelector('#scAmount').value = ex.amount;
@@ -1146,10 +1280,9 @@ function openScreenshotModal() {
           if (ex.category) modal.querySelector('#scCat').value = ex.category;
           if (ex.account) modal.querySelector('#scAcc').value = ex.account;
           if (ex.note) modal.querySelector('#scNote').value = ex.note;
-
           statusEl.innerHTML = `
             <span class="chip sage">${ICONS.check} ${esc(t('screenshot.purgedBadge'))}</span>
-            ${res.data.ocr?.needsKeyNotice ? `<div class="muted" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
+            ${res.data.ocr?.needsKeyNotice ? `<div class="meta" style="margin-top:6px;">${esc(t('screenshot.noKeyHint'))}</div>` : ''}
           `;
         } catch (err) {
           base64 = null;
@@ -1162,11 +1295,7 @@ function openScreenshotModal() {
       drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
       drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('dragover'); });
       drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
-      drop.addEventListener('drop', (e) => {
-        e.preventDefault();
-        drop.classList.remove('dragover');
-        handleFile(e.dataTransfer?.files?.[0]);
-      });
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('dragover'); handleFile(e.dataTransfer?.files?.[0]); });
       fileInput.addEventListener('change', () => handleFile(fileInput.files?.[0]));
 
       modal.querySelector('#scPreset').addEventListener('change', (e) => {
@@ -1188,8 +1317,7 @@ function openScreenshotModal() {
           method: 'POST',
           body: JSON.stringify({
             date: modal.querySelector('#scDate').value || todayIso(),
-            merchant,
-            amount,
+            merchant, amount,
             category: modal.querySelector('#scCat').value,
             account: modal.querySelector('#scAcc').value,
             note: modal.querySelector('#scNote').value.trim(),
@@ -1232,7 +1360,7 @@ function openAddIncomeModal() {
         </div>
       </div>
     `,
-    `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="incSaveBtn">${esc(t('common.save'))}</button>`,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="incSaveBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
       modal.querySelector('#incSaveBtn').addEventListener('click', async () => {
         const source = modal.querySelector('#incSrc').value.trim();
@@ -1241,24 +1369,15 @@ function openAddIncomeModal() {
         const status = modal.querySelector('#incStatus').value;
         const owner = authInfo.user?.displayName || 'Alfin';
         state.incomes.unshift({
-          id: uid(),
-          date: modal.querySelector('#incDate').value || todayIso(),
-          source,
-          stream: modal.querySelector('#incStream').value,
-          owner,
-          amount,
-          status,
-          note: ''
+          id: uid(), date: modal.querySelector('#incDate').value || todayIso(),
+          source, stream: modal.querySelector('#incStream').value,
+          owner, amount, status, note: ''
         });
         state.notifications.unshift({
-          id: uid(),
-          menu: 'income',
-          actor: owner,
+          id: uid(), menu: 'income', actor: owner,
           severity: status === 'Paid' ? 'sage' : 'amber',
-          title: `${status}: ${source}`,
-          summary: `${owner} • ${money(amount)}`,
-          ts: new Date().toISOString(),
-          readBy: [owner]
+          title: `${status}: ${source}`, summary: `${owner} • ${money(amount)}`,
+          ts: new Date().toISOString(), readBy: [owner]
         });
         modal.close();
         await persistFullState();
@@ -1280,21 +1399,17 @@ function openAddSubModal() {
       </div>
       <div class="field"><label>${esc(t('subs.cardLabel'))}</label><input id="subCard" value="CC BRI" /></div>
     `,
-    `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="subSaveBtn">${esc(t('common.save'))}</button>`,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="subSaveBtn">${esc(t('common.save'))}</button>`,
     (modal) => {
       modal.querySelector('#subSaveBtn').addEventListener('click', async () => {
         const name = modal.querySelector('#subName').value.trim();
         const amount = Number(modal.querySelector('#subAmt').value) || 0;
         if (!name || amount <= 0) return;
         state.subscriptions.push({
-          id: uid(),
-          name,
-          amount,
+          id: uid(), name, amount,
           card: modal.querySelector('#subCard').value.trim() || 'Debit',
           chargeDay: Number(modal.querySelector('#subDay').value) || 1,
-          owner: authInfo.user?.displayName || 'Alfin',
-          status: 'Keep',
-          note: ''
+          owner: authInfo.user?.displayName || 'Alfin', status: 'Keep', note: ''
         });
         modal.close();
         await persistFullState();
@@ -1329,26 +1444,32 @@ function openBellPopover(anchor) {
   const actorName = authInfo.user?.displayName || 'Alfin';
   const items = state.notifications.filter((n) => notifFilter === 'all' || n.menu === notifFilter);
   openPopoverAt(anchor, `
-    <div class="pop-head">
-      <strong style="font-size:13px;">${esc(t('notif.title'))}</strong>
-      <button type="button" class="btn sm tap" id="markAllReadBtn">${esc(t('notif.markAll'))}</button>
+    <div class="notif-head">
+      <strong style="font-size:0.875rem;">${esc(t('notif.title'))}</strong>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-secondary btn-sm tap" id="markAllReadBtn">${esc(t('notif.markAll'))}</button>
+        <button type="button" class="icon-ghost tap" id="notifCloseBtn" aria-label="Tutup">${ICONS.close}</button>
+      </div>
     </div>
-    <div class="filter-row" style="padding:2px 6px 8px;">
-      ${['all', 'debts', 'expenses', 'income', 'subs'].map((f) => `<button type="button" class="filter-chip tap ${notifFilter === f ? 'active' : ''}" data-nf="${f}" style="padding:3px 8px;font-size:11px;min-height:26px;">${esc(f === 'all' ? t('notif.all') : t(`nav.${f}`))}</button>`).join('')}
+    <div class="notif-filters">
+      <div class="filter-row">
+        ${['all', 'debts', 'expenses', 'income', 'subs'].map((f) => `<button type="button" class="filter-chip tap ${notifFilter === f ? 'active' : ''}" data-nf="${f}">${esc(f === 'all' ? t('notif.all') : t(`nav.${f}`))}</button>`).join('')}
+      </div>
     </div>
     <div class="notif-list">
       ${items.map((n) => `
         <button type="button" class="notif-item ${n.readBy?.includes(actorName) ? '' : 'unread'}" data-nid="${n.id}" data-nmenu="${n.menu}">
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-            <strong style="font-size:12.5px;">${esc(n.title)}</strong>
-            <span class="chip ${n.severity}" style="padding:1px 6px;font-size:10px;">${esc(n.menu)}</span>
+            <strong style="font-size:0.8125rem;">${esc(n.title)}</strong>
+            <span class="chip ${n.severity}">${esc(n.menu)}</span>
           </div>
-          <span class="muted" style="font-size:11.5px;">${esc(n.summary)}</span>
+          <span class="meta">${esc(n.summary)}</span>
         </button>
-      `).join('') || `<div class="muted" style="padding:12px;">${esc(t('notif.empty'))}</div>`}
+      `).join('') || `<div class="meta" style="padding:16px;text-align:center;">${esc(t('notif.empty'))}</div>`}
     </div>
-  `, 'right');
+  `, true);
 
+  document.getElementById('notifCloseBtn').addEventListener('click', closePopover);
   document.getElementById('markAllReadBtn').addEventListener('click', async (e) => {
     e.stopPropagation();
     state.notifications.forEach((n) => {
@@ -1362,6 +1483,7 @@ function openBellPopover(anchor) {
   document.querySelectorAll('[data-nf]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     notifFilter = b.dataset.nf;
+    popoverOwner = null;
     openBellPopover(anchor);
   }));
   document.querySelectorAll('[data-nid]').forEach((b) => b.addEventListener('click', async () => {
@@ -1388,34 +1510,22 @@ function bindViewEvents() {
   document.querySelectorAll('[data-action="reset-baseline"]').forEach((b) => b.addEventListener('click', () => {
     openModal(
       t('data.resetTitle'),
-      `<div class="muted">${esc(t('data.resetDesc'))}</div>`,
-      `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="okReset">${esc(t('data.resetBtn'))}</button>`,
+      `<div class="meta">${esc(t('data.resetDesc'))}</div>`,
+      `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okReset">${esc(t('data.resetBtn'))}</button>`,
       (modal) => modal.querySelector('#okReset').addEventListener('click', async () => {
         const res = await api('/api/reset', { method: 'POST' });
-        if (res.ok) {
-          state = res.data.state;
-          modal.close();
-          render();
-          toast(t('common.saved'));
-        }
+        if (res.ok) { state = res.data.state; modal.close(); render(); toast(t('common.saved')); }
       })
     );
   }));
 
   document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => setThemeMode(b.dataset.themeSet)));
-  document.querySelectorAll('[data-lang-set]').forEach((b) => b.addEventListener('click', () => {
-    lang = b.dataset.langSet;
-    saveLang(lang);
-    render();
+  document.querySelectorAll('#content [data-lang-set]').forEach((b) => b.addEventListener('click', () => {
+    lang = b.dataset.langSet; saveLang(lang); render();
   }));
 
   const extraRange = document.getElementById('extraRange');
-  if (extraRange) {
-    extraRange.addEventListener('input', (e) => {
-      extraPayMonthly = Number(e.target.value) || 0;
-      render();
-    });
-  }
+  if (extraRange) extraRange.addEventListener('input', (e) => { extraPayMonthly = Number(e.target.value) || 0; render(); });
 
   document.querySelectorAll('[data-pay-debt]').forEach((b) => b.addEventListener('click', () => openPayDebtModal(b.dataset.payDebt)));
 
@@ -1423,8 +1533,10 @@ function bindViewEvents() {
     e.stopPropagation();
     const d = state.debts.find((x) => x.id === btn.dataset.menuDebt);
     openPopoverAt(btn, `
-      <button type="button" class="pop-item" data-pop-pay>${esc(t('debts.payBtn'))}</button>
-      <button type="button" class="pop-item" data-pop-edit>${esc(t('overview.editBalance'))}</button>
+      <div class="pop-list">
+        <button type="button" class="pop-item" data-pop-pay>${esc(t('debts.payBtn'))}</button>
+        <button type="button" class="pop-item" data-pop-edit>${esc(t('overview.editBalance'))}</button>
+      </div>
     `);
     document.querySelector('[data-pop-pay]').addEventListener('click', () => { closePopover(); openPayDebtModal(d.id); });
     document.querySelector('[data-pop-edit]').addEventListener('click', () => {
@@ -1432,13 +1544,10 @@ function bindViewEvents() {
       openModal(
         d.name,
         `<div class="field"><label>${esc(t('debts.currentBalance'))}</label><input id="edBal" type="number" step="0.01" value="${d.balance}" /></div>`,
-        `<button class="btn tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn primary tap" id="okEd">${esc(t('common.save'))}</button>`,
+        `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="okEd">${esc(t('common.save'))}</button>`,
         (modal) => modal.querySelector('#okEd').addEventListener('click', async () => {
           d.balance = Math.max(0, Number(modal.querySelector('#edBal').value) || 0);
-          modal.close();
-          await persistFullState();
-          render();
-          toast(t('common.saved'));
+          modal.close(); await persistFullState(); render(); toast(t('common.saved'));
         })
       );
     });
@@ -1450,10 +1559,12 @@ function bindViewEvents() {
     e.stopPropagation();
     const tx = state.transactions.find((x) => x.id === btn.dataset.menuTx);
     openPopoverAt(btn, `
-      <button type="button" class="pop-item" data-pop-oma>Obat Oma Q (100%)</button>
-      <button type="button" class="pop-item" data-pop-claim>Proses CAR / Kantor</button>
-      <button type="button" class="pop-item" data-pop-cair>Reimburse Cair</button>
-      <button type="button" class="pop-item danger" data-pop-del>${esc(t('common.delete'))}</button>
+      <div class="pop-list">
+        <button type="button" class="pop-item" data-pop-oma>Obat Oma Q (100%)</button>
+        <button type="button" class="pop-item" data-pop-claim>Proses CAR / Kantor</button>
+        <button type="button" class="pop-item" data-pop-cair>Reimburse Cair</button>
+        <button type="button" class="pop-item danger" data-pop-del>${esc(t('common.delete'))}</button>
+      </div>
     `);
     document.querySelector('[data-pop-oma]').addEventListener('click', async () => { tx.ruleTag = 'PROTECTED_100%'; tx.reimburseStatus = 'N/A'; closePopover(); await persistFullState(); render(); });
     document.querySelector('[data-pop-claim]').addEventListener('click', async () => { tx.ruleTag = 'REIMBURSE_PENDING'; tx.reimburseStatus = 'Proses CAR/Kantor'; closePopover(); await persistFullState(); render(); });
@@ -1472,12 +1583,10 @@ function bindViewEvents() {
   document.querySelectorAll('[data-menu-income]').forEach((btn) => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const id = btn.dataset.menuIncome;
-    openPopoverAt(btn, `<button type="button" class="pop-item danger" data-pop-del-inc>${esc(t('common.delete'))}</button>`);
+    openPopoverAt(btn, `<div class="pop-list"><button type="button" class="pop-item danger" data-pop-del-inc>${esc(t('common.delete'))}</button></div>`);
     document.querySelector('[data-pop-del-inc]').addEventListener('click', async () => {
       state.incomes = state.incomes.filter((x) => x.id !== id);
-      closePopover();
-      await persistFullState();
-      render();
+      closePopover(); await persistFullState(); render();
     });
   }));
 
@@ -1518,7 +1627,6 @@ function renderRoot() {
   const gate = document.getElementById('loginGate');
   const shell = document.getElementById('appShell');
   const bnav = document.getElementById('bottomNav');
-
   if (!authInfo.authenticated) {
     shell.hidden = true;
     bnav.hidden = true;
@@ -1532,36 +1640,21 @@ function renderRoot() {
   }
 }
 
-function toggleLang() {
-  lang = lang === 'id' ? 'en' : 'id';
-  saveLang(lang);
-  document.documentElement.lang = lang;
-  if (authInfo.authenticated) render();
-  else renderLogin();
-}
-
 function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 }
-
 function isIosSafari() {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS/i.test(ua);
 }
-
 function updateInstallButton() {
-  const btn = document.getElementById('installBtn');
+  const btn = document.getElementById('sbInstallBtn');
   if (!btn) return;
-  if (isStandalone()) {
-    btn.hidden = true;
-    return;
-  }
+  if (isStandalone()) { btn.hidden = true; return; }
   if (deferredInstallPrompt || isIosSafari()) {
     btn.hidden = false;
     btn.innerHTML = `${ICONS.download}<span>${esc(t('installApp'))}</span>`;
-  } else {
-    btn.hidden = true;
-  }
+  } else btn.hidden = true;
 }
 
 function closeMobileDrawer() {
@@ -1573,11 +1666,10 @@ function closeMobileDrawer() {
 document.getElementById('bellIcon').innerHTML = ICONS.bell;
 document.getElementById('collapseIcon').innerHTML = ICONS.collapse;
 document.getElementById('mobileMenuBtn').innerHTML = ICONS.menu;
+document.getElementById('drawerCloseBtn').innerHTML = ICONS.close;
 
 const sidebar = document.getElementById('sidebar');
-try {
-  if (localStorage.getItem(SIDEBAR_KEY) === '1') sidebar.classList.add('collapsed');
-} catch {}
+try { if (localStorage.getItem(SIDEBAR_KEY) === '1') sidebar.classList.add('collapsed'); } catch {}
 
 document.getElementById('collapseBtn').addEventListener('click', () => {
   sidebar.classList.toggle('collapsed');
@@ -1587,16 +1679,28 @@ document.getElementById('mobileMenuBtn').addEventListener('click', () => {
   sidebar.classList.add('mobile-open');
   document.getElementById('drawerBackdrop').classList.add('open');
 });
+document.getElementById('drawerCloseBtn').addEventListener('click', closeMobileDrawer);
 document.getElementById('drawerBackdrop').addEventListener('click', closeMobileDrawer);
-document.getElementById('langBtn').addEventListener('click', toggleLang);
-document.getElementById('themeBtn').addEventListener('click', toggleQuickTheme);
+
+document.querySelectorAll('#sbLangSeg [data-lang-set]').forEach((b) => {
+  b.addEventListener('click', () => {
+    lang = b.dataset.langSet;
+    saveLang(lang);
+    document.documentElement.lang = lang;
+    render();
+  });
+});
+document.getElementById('sbThemeBtn').addEventListener('click', toggleQuickTheme);
 document.getElementById('screenshotBtn').addEventListener('click', openScreenshotModal);
+document.getElementById('screenshotIconBtn').addEventListener('click', openScreenshotModal);
 document.getElementById('bellBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   openBellPopover(e.currentTarget);
 });
+document.getElementById('notifBackdrop').addEventListener('click', closePopover);
 
-document.getElementById('installBtn').addEventListener('click', async () => {
+document.getElementById('sbInstallBtn').addEventListener('click', async () => {
+  closeMobileDrawer();
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     await deferredInstallPrompt.userChoice;
@@ -1605,40 +1709,28 @@ document.getElementById('installBtn').addEventListener('click', async () => {
   } else if (isIosSafari()) {
     openModal(
       t('common.installIosTitle'),
-      `<div class="muted">${esc(t('common.installIosBody'))}</div>`,
-      `<button class="btn primary tap" data-close-modal>OK</button>`
+      `<div class="meta">${esc(t('common.installIosBody'))}</div>`,
+      `<button class="btn btn-primary tap" data-close-modal>OK</button>`
     );
   }
 });
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  updateInstallButton();
-});
-
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-  updateInstallButton();
-});
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; updateInstallButton(); });
+window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; updateInstallButton(); });
 
 document.addEventListener('click', (e) => {
   const pop = document.getElementById('popover');
-  if (pop.classList.contains('open') && !pop.contains(e.target) && e.target !== popoverOwner) closePopover();
+  if (!pop.hidden && !pop.contains(e.target) && e.target !== popoverOwner) closePopover();
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-// Pull latest shared state from Google Sheets whenever user re-opens app
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'visible' && authInfo.authenticated) {
     const st = await api('/api/state');
-    if (st.ok && st.data.state) {
-      state = st.data.state;
-      render();
-    }
+    if (st.ok && st.data.state) { state = st.data.state; render(); }
   }
 });
 

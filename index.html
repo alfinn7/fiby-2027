@@ -4,54 +4,60 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" id="fiby-theme-color" content="#F4EFE6" />
   <script>
     try {
-      var s = localStorage.getItem('color-scheme');
-      if (s === 'light' || s === 'dark') {
-        document.querySelector('meta[name="color-scheme"]').content = s;
+      var _s = localStorage.getItem('color-scheme');
+      var _d = _s === 'dark' || (_s !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (_s === 'light' || _s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = _s;
       }
+      var _tc = document.getElementById('fiby-theme-color');
+      if (_tc) _tc.content = _d ? '#141517' : '#F4EFE6';
     } catch (_) {}
   </script>
-  <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#F4EFE6" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="FIBY 2027" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=3.0" />
-  <title>FIBY 2027 — Financial Command</title>
+  <link rel="stylesheet" href="./styles.css?v=4.0" />
+  <title>FIBY 2027</title>
 </head>
 <body>
-  <!-- Auth Gate (2-slot Gmail/Yahoo OTP, 30-day session) -->
   <section id="loginGate" class="login-gate" hidden aria-label="Sign in"></section>
 
-  <!-- Authenticated Application Shell -->
   <div id="appShell" class="app" hidden>
     <div id="drawerBackdrop" class="drawer-backdrop"></div>
 
-    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
-      <div class="brand">
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi">
+      <div class="sb-brand">
         <div class="brand-mark" aria-hidden="true">F</div>
         <div class="brand-text">
           <strong>FIBY 2027</strong>
-          <span id="brandSub">Financial Command</span>
+          <span id="brandSub">Keuangan rumah</span>
         </div>
+        <button id="drawerCloseBtn" class="sb-icon-btn mobile-only tap" type="button" aria-label="Tutup menu"></button>
       </div>
 
       <nav class="nav" id="sideNav"></nav>
 
-      <div class="sidebar-foot">
-        <div id="sidebarUser" class="sidebar-user"></div>
-        <button id="collapseBtn" class="collapse-btn tap" type="button">
+      <div class="sb-foot">
+        <div class="sb-pref-row">
+          <div class="sb-seg" id="sbLangSeg" role="group" aria-label="Bahasa">
+            <button type="button" class="sb-seg-btn tap" data-lang-set="id">ID</button>
+            <button type="button" class="sb-seg-btn tap" data-lang-set="en">EN</button>
+          </div>
+          <button id="sbThemeBtn" class="sb-icon-btn tap" type="button" aria-label="Tema"></button>
+        </div>
+        <button id="sbInstallBtn" class="btn btn-secondary btn-sm full tap" type="button" hidden></button>
+        <div id="sidebarUser" class="sb-user"></div>
+        <button id="collapseBtn" class="sb-collapse-btn tap" type="button">
           <span class="nav-icon" id="collapseIcon"></span>
-          <span class="sidebar-foot-text" id="collapseLabel">Lipat Sidebar</span>
+          <span class="sb-label" id="collapseLabel">Lipat sidebar</span>
         </button>
       </div>
     </aside>
@@ -59,21 +65,20 @@
     <div class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobileMenuBtn" class="menu-btn tap" type="button" aria-label="Open menu"></button>
-          <div class="topbar-heading">
-            <h1 id="pageTitle" class="topbar-title">Command Center</h1>
-            <div id="pageSub" class="topbar-sub"></div>
+          <button id="mobileMenuBtn" class="tb-icon-btn mobile-only tap" type="button" aria-label="Menu"></button>
+          <div class="tb-crumb">
+            <span class="tb-crumb-root desktop-only">FIBY 2027</span>
+            <span class="tb-crumb-sep desktop-only" aria-hidden="true">/</span>
+            <h1 id="pageTitle" class="tb-title">Ringkasan</h1>
           </div>
         </div>
 
         <div class="topbar-right">
-          <button id="installBtn" class="pill-btn tap" type="button" hidden></button>
-          <button id="langBtn" class="pill-btn tap" type="button" aria-label="Switch language">ID</button>
-          <button id="themeBtn" class="icon-btn tap" type="button" aria-label="Switch color theme"></button>
-          <button id="screenshotBtn" class="pill-btn primary tap" type="button"></button>
-          <button id="bellBtn" class="icon-btn tap" type="button" aria-label="Notifications">
+          <button id="screenshotBtn" class="btn btn-primary btn-sm desktop-only tap" type="button"></button>
+          <button id="screenshotIconBtn" class="tb-icon-btn primary-icon mobile-only tap" type="button" aria-label="Scan struk"></button>
+          <button id="bellBtn" class="tb-icon-btn tap" type="button" aria-label="Notifikasi">
             <span id="bellIcon"></span>
-            <span id="bellBadge" class="bell-dot" hidden>0</span>
+            <span id="bellBadge" class="notif-badge" hidden>0</span>
           </button>
         </div>
       </header>
@@ -82,11 +87,12 @@
     </div>
   </div>
 
-  <nav id="bottomNav" class="bottom-nav" aria-label="Quick navigation" hidden></nav>
-  <div id="popover" class="popover"></div>
+  <nav id="bottomNav" class="bottom-nav" aria-label="Menu utama" hidden></nav>
+  <div id="notifBackdrop" class="notif-backdrop" hidden></div>
+  <div id="popover" class="popover" hidden></div>
   <dialog id="modal" closedby="any" aria-labelledby="modalTitle"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=3.0"></script>
+  <script type="module" src="./app.js?v=4.0"></script>
 </body>
 </html>
