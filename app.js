@@ -1,6 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, formatMoneyInput, parseMoneyInput, saveLang, tr } from './i18n.js?v=4.10';
-import { API_BASE } from './config.js?v=4.10';
-import { analyzeCreditCards, formatMonthOffset, recommendPaymentMethod, simulateDebtPayoff } from './sim.js?v=4.10';
+import { detectInitialLang, formatCompactMoney, formatMoney, formatMoneyInput, parseMoneyInput, saveLang, tr } from './i18n.js?v=4.11';
+import { API_BASE } from './config.js?v=4.11';
+import { analyzeCreditCards, formatMonthOffset, recommendPaymentMethod, simulateDebtPayoff } from './sim.js?v=4.11';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -58,8 +58,9 @@ let activeView = 'overview';
 let txFilter = 'all';
 let txVisibleLimit = 25;
 let notifFilter = 'all';
-let extraPayMonthly = 2700000;
-let simStrategy = 'bri4m';
+let simBudgetMode = 'total'; // 'total' | 'ccOnly' | 'extra'
+let simBudgetAmount = 5800000;
+let simStrategy = 'snowball';
 let simIncludeInterest = true;
 let simBriOps = 2750000;
 let advisorAmount = 500000;
@@ -1014,9 +1015,41 @@ function renderDebtCard(d, compact = false) {
   `;
 }
 
+function resolveSimBudget() {
+  const ccDebts = state.debts.filter((d) => d.type === 'cc');
+  const instDebts = state.debts.filter((d) => d.type === 'installment');
+  const minPayCC = ccDebts.reduce((s, d) => s + (Number(d.minPay) || 0), 0);
+  const instTotal = instDebts.reduce((s, d) => s + (Number(d.monthly) || 0), 0);
+  const baseRequired = minPayCC + instTotal;
+  if (simBudgetMode === 'total') {
+    return {
+      extraMonthly: Math.max(0, simBudgetAmount - baseRequired),
+      shortfall: Math.max(0, baseRequired - simBudgetAmount),
+      minRequired: baseRequired,
+      baseRequired
+    };
+  }
+  if (simBudgetMode === 'ccOnly') {
+    return {
+      extraMonthly: Math.max(0, simBudgetAmount - minPayCC),
+      shortfall: Math.max(0, minPayCC - simBudgetAmount),
+      minRequired: minPayCC,
+      baseRequired
+    };
+  }
+  return { extraMonthly: Math.max(0, simBudgetAmount), shortfall: 0, minRequired: 0, baseRequired };
+}
+
+function getSimPresets() {
+  if (simBudgetMode === 'total') return [4500000, 5800000, 7000000, 8500000, 10000000, 12000000];
+  if (simBudgetMode === 'ccOnly') return [2000000, 4000000, 5800000, 7000000, 8000000, 10000000];
+  return [0, 1000000, 2500000, 4000000, 6000000, 8000000];
+}
+
 function buildSimulatorOutputHtml() {
+  const { extraMonthly, shortfall, minRequired } = resolveSimBudget();
   const sim = simulateDebtPayoff(state.debts, {
-    extraMonthly: extraPayMonthly,
+    extraMonthly,
     strategy: simStrategy,
     includeInterest: simIncludeInterest,
     briOpsMonthly: simBriOps
@@ -1033,6 +1066,9 @@ function buildSimulatorOutputHtml() {
     : t('debts.simKpiMonths', { n: sim.months });
   const payoffDate = sim.capped ? '' : formatMonthOffset(sim.months, lang);
 
+  const shortfallHtml = shortfall > 0
+    ? `<div class="sim-callout danger">${esc(t('debts.simShortfallWarn', { gap: money(shortfall), min: money(minRequired) }))}</div>`
+    : '';
   const calloutHtml = sim.briStalled
     ? `<div class="sim-callout danger">${esc(t('debts.simBriStallWarn', { delta: money(Math.abs(sim.briMonth1Delta)) }))}</div>`
     : (sim.noBriOpsComparison && (sim.noBriOpsComparison.monthsSaved > 0 || sim.noBriOpsComparison.interestSaved > 0)
@@ -1043,10 +1079,13 @@ function buildSimulatorOutputHtml() {
         }))}</div>`
       : '');
 
+  const planTotal = sim.month1Payments.reduce((s, r) => s + r.paid, 0);
+
   return {
     savedMonths: sim.monthsSaved,
     html: `
-      <div class="meta">${esc(t('debts.estimateNote', { total: money(sim.totalMonthlyBudget), base: moneyShort(sim.baseRequired), extra: moneyShort(extraPayMonthly) }))}</div>
+      ${shortfallHtml}
+      <div class="meta">${esc(t('debts.estimateNote', { total: money(sim.totalMonthlyBudget), base: moneyShort(sim.baseRequired), extra: moneyShort(extraMonthly) }))}</div>
       <div class="sim-metrics">
         <div class="sim-metric">
           <span class="card-label">${esc(t('debts.simKpiPayoff'))}</span>
@@ -1064,6 +1103,26 @@ function buildSimulatorOutputHtml() {
           <span class="meta">${simIncludeInterest ? '1,75%/bln' : '0%'}</span>
         </div>
       </div>
+
+      <div class="sim-plan">
+        <div class="card-label">${esc(t('debts.simPlanTitle'))}</div>
+        ${sim.month1Payments.map((r) => {
+          const tag = r.paidOffMonth1
+            ? `<span class="chip sage">${esc(t('debts.simPlanPaidOff'))}</span>`
+            : (r.extra > 0 ? `<span class="chip amber">${esc(t('debts.simPlanPlusExtra'))}</span>` : `<span class="chip">${esc(t('debts.simPlanMin'))}</span>`);
+          return `
+            <div class="sim-plan-row">
+              <span style="min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>${esc(r.name)}</span>${tag}</span>
+              <strong class="mono">${esc(money(r.paid))}</strong>
+            </div>
+          `;
+        }).join('')}
+        <div class="sim-plan-row is-total">
+          <span>${esc(t('debts.simPlanTotal'))}</span>
+          <span class="mono">${esc(money(planTotal))}</span>
+        </div>
+      </div>
+
       ${calloutHtml}
       <div class="sim-timeline">
         <div class="card-label">${esc(t('debts.simTimelineTitle'))}</div>
@@ -1090,19 +1149,42 @@ function buildSimulatorOutputHtml() {
   };
 }
 
-function updateSimulatorDom() {
+function getSimPromptText() {
+  if (simBudgetMode === 'total') return t('debts.simPromptTotal');
+  if (simBudgetMode === 'ccOnly') return t('debts.simPromptCcOnly');
+  return t('debts.simPromptExtra');
+}
+
+function updateSimulatorDom(refreshPresets = false) {
   const out = document.getElementById('simOutput');
   if (!out || !state) return;
   const built = buildSimulatorOutputHtml();
   out.innerHTML = built.html;
   const chip = document.getElementById('simSavedChip');
   if (chip) chip.textContent = t('debts.savedMonths', { n: built.savedMonths });
+  const promptEl = document.getElementById('simPromptLabel');
+  if (promptEl) promptEl.textContent = getSimPromptText();
   const range = document.getElementById('extraRange');
-  if (range && Number(range.value) !== extraPayMonthly) range.value = String(Math.min(15000000, extraPayMonthly));
+  if (range && Number(range.value) !== simBudgetAmount) range.value = String(Math.min(15000000, simBudgetAmount));
   const numIn = document.getElementById('simAmountIn');
-  if (numIn && document.activeElement !== numIn) numIn.value = moneyVal(extraPayMonthly);
-  document.querySelectorAll('[data-sim-preset]').forEach((b) => {
-    b.classList.toggle('active', Number(b.dataset.simPreset) === extraPayMonthly);
+  if (numIn && document.activeElement !== numIn) numIn.value = moneyVal(simBudgetAmount);
+  if (refreshPresets) {
+    const pWrap = document.getElementById('simPresetsWrap');
+    if (pWrap) {
+      const presets = getSimPresets();
+      pWrap.innerHTML = presets.map((p) => `<button type="button" class="sim-chip tap ${simBudgetAmount === p ? 'active' : ''}" data-sim-preset="${p}">${esc(moneyShort(p))}</button>`).join('');
+      pWrap.querySelectorAll('[data-sim-preset]').forEach((b) => b.addEventListener('click', () => {
+        simBudgetAmount = Number(b.dataset.simPreset) || 0;
+        updateSimulatorDom();
+      }));
+    }
+  } else {
+    document.querySelectorAll('[data-sim-preset]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.simPreset) === simBudgetAmount);
+    });
+  }
+  document.querySelectorAll('[data-sim-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.simMode === simBudgetMode);
   });
   document.querySelectorAll('[data-sim-strategy]').forEach((b) => {
     b.classList.toggle('active', b.dataset.simStrategy === simStrategy);
@@ -1135,7 +1217,7 @@ function renderDebts(m) {
   const built = buildSimulatorOutputHtml();
   const cards = analyzeCreditCards(state.debts);
   const safeCash = m ? m.safeCash : (Math.max(0, state.accounts.bcaGross - state.accounts.opaEscrowLocked) + state.accounts.mandiriDebit);
-  const presets = [0, 1000000, 2500000, 4000000, 6000000, 8000000];
+  const presets = getSimPresets();
   const opsPresets = [
     { val: 0, label: t('debts.simMoveDebit') },
     { val: 2500000, label: moneyShort(2500000) },
@@ -1182,23 +1264,29 @@ function renderDebts(m) {
         <span class="chip sage" id="simSavedChip">${esc(t('debts.savedMonths', { n: built.savedMonths }))}</span>
       </div>
 
+      <div class="segmented" role="group" aria-label="Budget mode">
+        <button type="button" class="seg-btn tap ${simBudgetMode === 'total' ? 'active' : ''}" data-sim-mode="total">${esc(t('debts.simModeTotal'))}</button>
+        <button type="button" class="seg-btn tap ${simBudgetMode === 'ccOnly' ? 'active' : ''}" data-sim-mode="ccOnly">${esc(t('debts.simModeCcOnly'))}</button>
+        <button type="button" class="seg-btn tap ${simBudgetMode === 'extra' ? 'active' : ''}" data-sim-mode="extra">${esc(t('debts.simModeExtra'))}</button>
+      </div>
+
       <div class="segmented" role="group" aria-label="Strategy">
         <button type="button" class="seg-btn tap ${simStrategy === 'bri4m' ? 'active' : ''}" data-sim-strategy="bri4m">${esc(t('debts.simStrategyBri4m'))}</button>
         <button type="button" class="seg-btn tap ${simStrategy === 'snowball' ? 'active' : ''}" data-sim-strategy="snowball">${esc(t('debts.simStrategySnowball'))}</button>
         <button type="button" class="seg-btn tap ${simStrategy === 'avalanche' ? 'active' : ''}" data-sim-strategy="avalanche">${esc(t('debts.simStrategyAvalanche'))}</button>
       </div>
 
-      <div class="meta">${esc(t('debts.extraPrompt'))}</div>
+      <div class="meta" id="simPromptLabel">${esc(getSimPromptText())}</div>
       <div class="sim-stepper">
         <button type="button" class="btn btn-secondary btn-sm tap" id="simDecBtn">-500rb</button>
-        <input id="simAmountIn" class="sim-amount-input money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(extraPayMonthly))}" aria-label="Extra monthly payment" />
+        <input id="simAmountIn" class="sim-amount-input money-input" type="text" inputmode="numeric" data-money-input="int" value="${esc(moneyVal(simBudgetAmount))}" aria-label="Monthly budget" />
         <button type="button" class="btn btn-secondary btn-sm tap" id="simIncBtn">+500rb</button>
       </div>
 
-      <input id="extraRange" type="range" min="0" max="15000000" step="100000" value="${Math.min(15000000, extraPayMonthly)}" style="width:100%;" />
+      <input id="extraRange" type="range" min="0" max="15000000" step="100000" value="${Math.min(15000000, simBudgetAmount)}" style="width:100%;" />
 
-      <div class="sim-presets">
-        ${presets.map((p) => `<button type="button" class="sim-chip tap ${extraPayMonthly === p ? 'active' : ''}" data-sim-preset="${p}">${p === 0 ? esc(money(0)) : '+' + esc(moneyShort(p))}</button>`).join('')}
+      <div class="sim-presets" id="simPresetsWrap">
+        ${presets.map((p) => `<button type="button" class="sim-chip tap ${simBudgetAmount === p ? 'active' : ''}" data-sim-preset="${p}">${esc(moneyShort(p))}</button>`).join('')}
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
@@ -2743,31 +2831,34 @@ function bindViewEvents() {
 
   const extraRange = document.getElementById('extraRange');
   if (extraRange) extraRange.addEventListener('input', (e) => {
-    extraPayMonthly = Math.max(0, Number(e.target.value) || 0);
+    simBudgetAmount = Math.max(0, Number(e.target.value) || 0);
     updateSimulatorDom();
   });
   const simAmountIn = document.getElementById('simAmountIn');
   if (simAmountIn) simAmountIn.addEventListener('input', (e) => {
-    extraPayMonthly = Math.max(0, parseAmt(e.target));
+    simBudgetAmount = Math.max(0, parseAmt(e.target));
     updateSimulatorDom();
   });
   const simDecBtn = document.getElementById('simDecBtn');
   if (simDecBtn) simDecBtn.addEventListener('click', () => {
-    extraPayMonthly = Math.max(0, extraPayMonthly - 500000);
+    simBudgetAmount = Math.max(0, simBudgetAmount - 500000);
     updateSimulatorDom();
   });
   const simIncBtn = document.getElementById('simIncBtn');
   if (simIncBtn) simIncBtn.addEventListener('click', () => {
-    extraPayMonthly = Math.min(50000000, extraPayMonthly + 500000);
+    simBudgetAmount = Math.min(50000000, simBudgetAmount + 500000);
     updateSimulatorDom();
   });
   document.querySelectorAll('[data-sim-preset]').forEach((b) => b.addEventListener('click', () => {
-    extraPayMonthly = Number(b.dataset.simPreset) || 0;
+    simBudgetAmount = Number(b.dataset.simPreset) || 0;
     updateSimulatorDom();
+  }));
+  document.querySelectorAll('[data-sim-mode]').forEach((b) => b.addEventListener('click', () => {
+    simBudgetMode = b.dataset.simMode;
+    updateSimulatorDom(true);
   }));
   document.querySelectorAll('[data-sim-strategy]').forEach((b) => b.addEventListener('click', () => {
     simStrategy = b.dataset.simStrategy;
-    if (simStrategy === 'bri4m' && extraPayMonthly < 2700000) extraPayMonthly = 2700000;
     updateSimulatorDom();
   }));
   document.querySelectorAll('[data-sim-briops]').forEach((b) => b.addEventListener('click', () => {

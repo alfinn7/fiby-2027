@@ -28,7 +28,9 @@ function runSimulation(debts, {
     minPay: Math.max(0, Number(d.minPay) || 0),
     monthly: Math.max(0, Number(d.monthly) || 0),
     paidOffMonth: (Number(d.balance) || 0) <= 0 ? 0 : null,
-    interestPaid: 0
+    interestPaid: 0,
+    month1Paid: 0,
+    month1Req: 0
   }));
 
   const baseRequired = items.reduce((s, d) => s + (d.type === 'cc' ? d.minPay : d.monthly), 0);
@@ -67,6 +69,7 @@ function runSimulation(debts, {
         ? d.monthly
         : (month === 1 && d.id === 'cc-mega' ? d.minPay : Math.max(50000, d.minPay || Math.round(d.balance * 0.05)));
       const pay = Math.min(d.balance, req, cashLeft);
+      if (month === 1) { d.month1Req = Math.round(req); d.month1Paid += pay; }
       d.balance = Math.max(0, d.balance - pay);
       cashLeft = Math.max(0, cashLeft - pay);
       if (d.balance <= 0.5 && d.paidOffMonth === null) {
@@ -82,6 +85,7 @@ function runSimulation(debts, {
         const alreadyPaid = Math.min(bri.minPay, totalBudget);
         const topUpNeed = Math.max(0, briTargetPay - alreadyPaid);
         const pay = Math.min(bri.balance, topUpNeed, cashLeft);
+        if (month === 1) bri.month1Paid += pay;
         bri.balance = Math.max(0, bri.balance - pay);
         cashLeft = Math.max(0, cashLeft - pay);
         if (bri.balance <= 0.5 && bri.paidOffMonth === null) {
@@ -106,6 +110,7 @@ function runSimulation(debts, {
     for (const d of targets) {
       if (cashLeft <= 0.5) break;
       const pay = Math.min(d.balance, cashLeft);
+      if (month === 1) d.month1Paid += pay;
       d.balance = Math.max(0, d.balance - pay);
       cashLeft = Math.max(0, cashLeft - pay);
       if (d.balance <= 0.5 && d.paidOffMonth === null) {
@@ -129,6 +134,15 @@ function runSimulation(debts, {
     baseRequired: Math.round(baseRequired),
     briStalled: briMonth1Delta >= 0 && items.some((d) => d.id === 'cc-bri' && d.startBalance > 0),
     briMonth1Delta: Math.round(briMonth1Delta),
+    month1Payments: items.map((d) => ({
+      id: d.id,
+      name: d.name,
+      type: d.type,
+      required: Math.round(d.month1Req),
+      paid: Math.round(d.month1Paid),
+      extra: Math.max(0, Math.round(d.month1Paid - d.month1Req)),
+      paidOffMonth1: d.paidOffMonth === 1
+    })),
     timeline: items.map((d) => ({
       id: d.id,
       name: d.name,
