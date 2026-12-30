@@ -165,7 +165,17 @@ export const STRINGS = {
       amountLabel: 'Nominal',
       dateLabel: 'Tanggal',
       streamLabel: 'Kategori',
-      statusLabel: 'Status'
+      statusLabel: 'Status',
+      needsReviewChip: 'Perlu review',
+      reviewBannerTitle: '{count} pemasukan perlu diklasifikasi',
+      reviewBannerBody: 'Total {total} dari Makassar Airport N belum dipilih jenisnya: Gaji, Reimburse (Medical Claim), atau Uang Dinas Perjalanan.',
+      classifiedToast: 'Ditandai sebagai {stream}',
+      reimburseTravelNote: 'Termasuk reimburse/dinas {amt}',
+      pendingReviewNote: '{amt} perlu review jenis',
+      changeCategory: 'Ubah kategori',
+      labelSalary: 'Gaji',
+      labelReimburse: 'Reimburse (Medical Claim)',
+      labelTravel: 'Uang Dinas Perjalanan'
     },
     expenses: {
       pendingReimburse: 'Reimburse belum cair',
@@ -401,7 +411,17 @@ export const STRINGS = {
       amountLabel: 'Amount',
       dateLabel: 'Date',
       streamLabel: 'Category',
-      statusLabel: 'Stage'
+      statusLabel: 'Stage',
+      needsReviewChip: 'Needs review',
+      reviewBannerTitle: '{count} income entries need review',
+      reviewBannerBody: '{total} from Makassar Airport N needs a label: Salary, Reimburse (Medical Claim), or Business Travel Allowance.',
+      classifiedToast: 'Marked as {stream}',
+      reimburseTravelNote: 'Includes reimburse/travel {amt}',
+      pendingReviewNote: '{amt} pending review',
+      changeCategory: 'Change category',
+      labelSalary: 'Salary',
+      labelReimburse: 'Reimburse (Medical Claim)',
+      labelTravel: 'Travel Allowance'
     },
     expenses: {
       pendingReimburse: 'Unclaimed medical',

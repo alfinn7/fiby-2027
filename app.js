@@ -1,5 +1,5 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.3';
-import { API_BASE } from './config.js?v=4.3';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.4';
+import { API_BASE } from './config.js?v=4.4';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -204,7 +204,7 @@ function readBootCache() {
     const raw = localStorage.getItem(BOOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.state && (parsed.state.dataRev || 0) < 3) return null;
+    if (parsed?.state && (parsed.state.dataRev || 0) < 4) return null;
     return parsed;
   } catch { return null; }
 }
@@ -289,7 +289,7 @@ function openModal(title, bodyHtml, footHtml, onBind) {
   const modal = document.getElementById('modal');
   modal.innerHTML = `
     <div class="modal-head">
-      <h3 id="modalTitle">${esc(title)}</h3>
+      <h3 id="modalTitle" tabindex="-1">${esc(title)}</h3>
       <button type="button" class="icon-ghost tap" data-close-modal aria-label="${esc(t('common.cancel'))}">${ICONS.close}</button>
     </div>
     <div class="modal-body">${bodyHtml}</div>
@@ -298,6 +298,7 @@ function openModal(title, bodyHtml, footHtml, onBind) {
   modal.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => modal.close()));
   if (onBind) onBind(modal);
   if (!modal.open) modal.showModal();
+  modal.querySelector('#modalTitle')?.focus({ preventScroll: true });
 }
 
 const modalEl = document.getElementById('modal');
@@ -340,8 +341,13 @@ function computeMetrics() {
     .filter((tx) => tx.category === 'Kado Anak')
     .reduce((s, tx) => s + tx.amount, 0);
 
+  const isIncomeNeedsReview = (i) => i.reviewStatus === 'NEEDS_REVIEW' || i.stream === 'Perlu Review';
+  const isReimburseOrTravel = (i) => i.stream === 'Reimburse (Medical Claim)' || i.stream === 'Uang Dinas Perjalanan';
   const paidIncomeTotal = state.incomes.filter((i) => i.status === 'Paid').reduce((s, i) => s + i.amount, 0);
   const pipelineIncomeTotal = state.incomes.filter((i) => i.status !== 'Paid').reduce((s, i) => s + i.amount, 0);
+  const needsReviewIncomeCount = state.incomes.filter(isIncomeNeedsReview).length;
+  const needsReviewIncomeTotal = state.incomes.filter(isIncomeNeedsReview).reduce((s, i) => s + i.amount, 0);
+  const reimburseTravelIncomeTotal = state.incomes.filter((i) => i.status === 'Paid' && isReimburseOrTravel(i)).reduce((s, i) => s + i.amount, 0);
   const realExpenseTotal = state.transactions
     .filter((tx) => !['INTERNAL_TRANSFER', 'PASS_THROUGH', 'PASS_THROUGH_ESCROW', 'DEBT_PAYMENT'].includes(tx.ruleTag))
     .reduce((s, tx) => s + tx.amount, 0);
@@ -354,6 +360,7 @@ function computeMetrics() {
     bcaNet, safeCash, totalCC, totalInst, totalDebt, totalInitialDebt, paidOffTotal,
     minPayCC, monthlyInst, minMonthlyDebt, activeSubsMonthly, totalSubsMonthly, killSavingsMonthly,
     pendingReimburse, rekanGiftSpent, kidsGiftSpent, paidIncomeTotal, pipelineIncomeTotal,
+    needsReviewIncomeCount, needsReviewIncomeTotal, reimburseTravelIncomeTotal,
     realExpenseTotal, noNewDebtDays, unreadCount,
     opaBreached: state.accounts.bcaGross < state.accounts.opaEscrowLocked
   };
@@ -669,6 +676,7 @@ function renderChrome(m) {
   sideNav.innerHTML = NAV_IDS.map((item) => {
     let badge = '';
     if (item.id === 'debts') badge = `<span class="nav-badge">${state.debts.length}</span>`;
+    if (item.id === 'income' && m.needsReviewIncomeCount > 0) badge = `<span class="nav-badge muted">${m.needsReviewIncomeCount}</span>`;
     if (item.id === 'expenses' && m.pendingReimburse > 0) badge = '<span class="nav-badge muted">CAR</span>';
     return `
       <button type="button" class="nav-item tap ${activeView === item.id ? 'active' : ''}" data-nav="${item.id}" title="${esc(t(`nav.${item.id}`))}">
@@ -907,12 +915,36 @@ function renderDebts(m) {
 
 function renderIncome(m) {
   const stages = ['Deal', 'Invoiced', 'Paid'];
+  const reviewChoices = [
+    { value: 'Gaji', label: t('income.labelSalary') },
+    { value: 'Reimburse (Medical Claim)', label: t('income.labelReimburse') },
+    { value: 'Uang Dinas Perjalanan', label: t('income.labelTravel') }
+  ];
+  const needsReview = (inc) => inc.reviewStatus === 'NEEDS_REVIEW' || inc.stream === 'Perlu Review';
+  const streamChipClass = (inc) => {
+    if (needsReview(inc)) return 'amber';
+    if (inc.stream === 'Reimburse (Medical Claim)' || inc.stream === 'Uang Dinas Perjalanan') return 'burgundy';
+    return '';
+  };
+
   return `
+    ${m.needsReviewIncomeCount > 0 ? `
+      <div class="banner amber">
+        <span class="banner-icon">${ICONS.alert}</span>
+        <div>
+          <strong>${esc(t('income.reviewBannerTitle', { count: m.needsReviewIncomeCount }))}</strong>
+          ${esc(t('income.reviewBannerBody', { total: money(m.needsReviewIncomeTotal) }))}
+        </div>
+      </div>
+    ` : ''}
+
     <div class="grid grid-3">
       <div class="card">
         <span class="card-label">${esc(t('income.activeCash'))}</span>
         <div class="kpi-val">${esc(money(m.paidIncomeTotal))}</div>
         <div class="meta">${esc(t('income.activeCashNote'))}</div>
+        ${m.reimburseTravelIncomeTotal > 0 ? `<div class="meta">${esc(t('income.reimburseTravelNote', { amt: money(m.reimburseTravelIncomeTotal) }))}</div>` : ''}
+        ${m.needsReviewIncomeTotal > 0 ? `<div class="meta">${esc(t('income.pendingReviewNote', { amt: money(m.needsReviewIncomeTotal) }))}</div>` : ''}
       </div>
       <div class="card">
         <span class="card-label">${esc(t('income.pipeline'))}</span>
@@ -926,29 +958,42 @@ function renderIncome(m) {
     </div>
 
     <div class="list">
-      ${state.incomes.map((inc) => `
-        <div class="row">
-          <div class="row-main">
-            <div class="row-title">
-              <span>${esc(inc.source)}</span>
-              <span class="chip ${inc.status === 'Paid' ? 'sage' : 'amber'}">${esc(inc.status)}</span>
-              <span class="chip">${esc(inc.owner)}</span>
+      ${state.incomes.map((inc) => {
+        const flagged = needsReview(inc);
+        return `
+          <div class="row ${flagged ? 'amber-border' : ''}">
+            <div class="row-main">
+              <div class="row-title">
+                <span>${esc(inc.source)}</span>
+                <span class="chip ${inc.status === 'Paid' ? 'sage' : 'amber'}">${esc(inc.status)}</span>
+                ${flagged
+                  ? `<span class="chip amber">${esc(t('income.needsReviewChip'))}</span>`
+                  : `<span class="chip ${streamChipClass(inc)}">${esc(inc.stream)}</span>`
+                }
+                <span class="chip">${esc(inc.owner)}</span>
+              </div>
+              <div class="row-meta">
+                <span>${esc(inc.date)}</span>
+                ${inc.note ? `<span>• ${esc(inc.note)}</span>` : ''}
+              </div>
+              ${flagged ? `
+                <div class="review-actions" role="group" aria-label="${esc(t('income.changeCategory'))}">
+                  ${reviewChoices.map((c) => `
+                    <button type="button" class="review-pill tap" data-classify-income="${inc.id}" data-classify-stream="${esc(c.value)}">${esc(c.label)}</button>
+                  `).join('')}
+                </div>
+              ` : ''}
             </div>
-            <div class="row-meta">
-              <span>${esc(inc.date)}</span>
-              <span>• ${esc(inc.stream)}</span>
-              ${inc.note ? `<span>• ${esc(inc.note)}</span>` : ''}
+            <div class="row-right">
+              <strong class="mono">${esc(money(inc.amount))}</strong>
+              <select class="btn btn-secondary btn-sm" data-income-status="${inc.id}" aria-label="${esc(inc.source)}">
+                ${stages.map((s) => `<option value="${s}" ${inc.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <button class="icon-ghost tap" data-menu-income="${inc.id}" aria-label="${esc(inc.source)}">${ICONS.dots}</button>
             </div>
           </div>
-          <div class="row-right">
-            <strong class="mono">${esc(money(inc.amount))}</strong>
-            <select class="btn btn-secondary btn-sm" data-income-status="${inc.id}" aria-label="${esc(inc.source)}">
-              ${stages.map((s) => `<option value="${s}" ${inc.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-            </select>
-            <button class="icon-ghost tap" data-menu-income="${inc.id}" aria-label="${esc(inc.source)}">${ICONS.dots}</button>
-          </div>
-        </div>
-      `).join('') || `<div class="card meta">${esc(t('income.empty'))}</div>`}
+        `;
+      }).join('') || `<div class="card meta">${esc(t('income.empty'))}</div>`}
     </div>
   `;
 }
@@ -1571,7 +1616,13 @@ function openAddIncomeModal() {
       <div class="grid grid-2">
         <div class="field">
           <label>${esc(t('income.streamLabel'))}</label>
-          <select id="incStream"><option>Deal Brand</option><option>Gaji/Kantor</option><option>Lainnya</option></select>
+          <select id="incStream">
+            <option value="Deal Brand">Deal Brand</option>
+            <option value="Gaji">${esc(t('income.labelSalary'))}</option>
+            <option value="Reimburse (Medical Claim)">${esc(t('income.labelReimburse'))}</option>
+            <option value="Uang Dinas Perjalanan">${esc(t('income.labelTravel'))}</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
         </div>
         <div class="field">
           <label>${esc(t('income.statusLabel'))}</label>
@@ -1791,6 +1842,30 @@ function bindViewEvents() {
     document.querySelector('[data-pop-del]').addEventListener('click', async () => { state.transactions = state.transactions.filter((x) => x.id !== tx.id); closePopover(); await persistFullState(); render(); });
   }));
 
+  async function classifyIncome(incId, stream) {
+    const inc = state.incomes.find((x) => x.id === incId);
+    if (!inc) return;
+    inc.stream = stream;
+    inc.reviewStatus = 'OK';
+    if (inc.note) inc.note = inc.note.replace(/\s*—\s*cek:.*$/i, '').trim();
+    const stillPending = state.incomes.some((x) => x.reviewStatus === 'NEEDS_REVIEW' || x.stream === 'Perlu Review');
+    if (!stillPending) {
+      const actorName = authInfo.user?.displayName || 'Alfin';
+      const notif = state.notifications.find((n) => n.id === 'n-airport');
+      if (notif) {
+        if (!Array.isArray(notif.readBy)) notif.readBy = [];
+        if (!notif.readBy.includes(actorName)) notif.readBy.push(actorName);
+      }
+    }
+    await persistFullState();
+    render();
+    toast(t('income.classifiedToast', { stream }));
+  }
+
+  document.querySelectorAll('[data-classify-income]').forEach((btn) => btn.addEventListener('click', () => {
+    classifyIncome(btn.dataset.classifyIncome, btn.dataset.classifyStream);
+  }));
+
   document.querySelectorAll('[data-income-status]').forEach((sel) => sel.addEventListener('change', async () => {
     const inc = state.incomes.find((x) => x.id === sel.dataset.incomeStatus);
     if (!inc) return;
@@ -1802,7 +1877,20 @@ function bindViewEvents() {
   document.querySelectorAll('[data-menu-income]').forEach((btn) => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const id = btn.dataset.menuIncome;
-    openPopoverAt(btn, `<div class="pop-list"><button type="button" class="pop-item danger" data-pop-del-inc>${esc(t('common.delete'))}</button></div>`);
+    openPopoverAt(btn, `
+      <div class="pop-list">
+        <button type="button" class="pop-item" data-pop-inc-stream="Gaji">${esc(t('income.labelSalary'))}</button>
+        <button type="button" class="pop-item" data-pop-inc-stream="Reimburse (Medical Claim)">${esc(t('income.labelReimburse'))}</button>
+        <button type="button" class="pop-item" data-pop-inc-stream="Uang Dinas Perjalanan">${esc(t('income.labelTravel'))}</button>
+        <button type="button" class="pop-item" data-pop-inc-stream="Deal Brand">Deal Brand</button>
+        <button type="button" class="pop-item" data-pop-inc-stream="Lainnya">Lainnya</button>
+        <button type="button" class="pop-item danger" data-pop-del-inc>${esc(t('common.delete'))}</button>
+      </div>
+    `);
+    document.querySelectorAll('[data-pop-inc-stream]').forEach((opt) => opt.addEventListener('click', () => {
+      closePopover();
+      classifyIncome(id, opt.dataset.popIncStream);
+    }));
     document.querySelector('[data-pop-del-inc]').addEventListener('click', async () => {
       state.incomes = state.incomes.filter((x) => x.id !== id);
       closePopover(); await persistFullState(); render();
