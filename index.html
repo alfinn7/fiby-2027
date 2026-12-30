@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      var s = localStorage.getItem('color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+    } catch (_) {}
+  </script>
+  <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F4EFE6" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FIBY 2027" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=3.0" />
+  <title>FIBY 2027 — Financial Command</title>
+</head>
+<body>
+  <!-- Auth Gate (2-slot Gmail/Yahoo OTP, 30-day session) -->
+  <section id="loginGate" class="login-gate" hidden aria-label="Sign in"></section>
+
+  <!-- Authenticated Application Shell -->
+  <div id="appShell" class="app" hidden>
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">F</div>
+        <div class="brand-text">
+          <strong>FIBY 2027</strong>
+          <span id="brandSub">Financial Command</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="sideNav"></nav>
+
+      <div class="sidebar-foot">
+        <div id="sidebarUser" class="sidebar-user"></div>
+        <button id="collapseBtn" class="collapse-btn tap" type="button">
+          <span class="nav-icon" id="collapseIcon"></span>
+          <span class="sidebar-foot-text" id="collapseLabel">Lipat Sidebar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="menu-btn tap" type="button" aria-label="Open menu"></button>
+          <div class="topbar-heading">
+            <h1 id="pageTitle" class="topbar-title">Command Center</h1>
+            <div id="pageSub" class="topbar-sub"></div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="installBtn" class="pill-btn tap" type="button" hidden></button>
+          <button id="langBtn" class="pill-btn tap" type="button" aria-label="Switch language">ID</button>
+          <button id="themeBtn" class="icon-btn tap" type="button" aria-label="Switch color theme"></button>
+          <button id="screenshotBtn" class="pill-btn primary tap" type="button"></button>
+          <button id="bellBtn" class="icon-btn tap" type="button" aria-label="Notifications">
+            <span id="bellIcon"></span>
+            <span id="bellBadge" class="bell-dot" hidden>0</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="content" class="content"></main>
+    </div>
+  </div>
+
+  <nav id="bottomNav" class="bottom-nav" aria-label="Quick navigation" hidden></nav>
+  <div id="popover" class="popover"></div>
+  <dialog id="modal" closedby="any" aria-labelledby="modalTitle"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js?v=3.0"></script>
+</body>
+</html>
