@@ -163,3 +163,56 @@ export function simulateDebtPayoff(debts, opts = {}) {
       : null
   };
 }
+
+export function analyzeCreditCards(debts) {
+  return (debts || [])
+    .filter((d) => d.type === 'cc')
+    .map((d) => {
+      const limit = Math.max(0, Number(d.limit) || 0);
+      const balance = Math.max(0, Number(d.balance) || 0);
+      const leftLimit = Math.max(0, limit - balance);
+      const utilPct = limit > 0 ? (balance / limit) * 100 : 0;
+      const statement = Number(d.statement) || 0;
+      const minPay = Math.max(0, Number(d.minPay) || 0);
+      // Grace period stays active only when last statement is paid in full / overpayment (<= 0) and minPay === 0
+      const isGraceActive = statement <= 0 && minPay === 0;
+      const status = (utilPct >= 80 || !isGraceActive) ? 'stop' : (utilPct >= 30 ? 'caution' : 'safe');
+      const statementDay = d.statementDay || (d.id === 'cc-mega' ? 22 : (d.id === 'cc-bri' ? 15 : 15));
+      const bestSwipeDay = (statementDay % 31) + 1;
+      return {
+        id: d.id,
+        name: d.name,
+        balance,
+        limit,
+        leftLimit,
+        utilPct,
+        isGraceActive,
+        status,
+        statementDay,
+        bestSwipeDay
+      };
+    });
+}
+
+export function recommendPaymentMethod({ amount = 0, isReimburse = false } = {}, debts = [], safeCash = 0) {
+  const amt = Math.max(0, Number(amount) || 0);
+  const cards = analyzeCreditCards(debts);
+  const safeCard = cards.find((c) => c.status === 'safe' && c.leftLimit >= amt + 50000) || null;
+  const tightCards = cards.filter((c) => amt > 0 && c.leftLimit < amt);
+
+  if (amt > 0 && !isReimburse && amt <= safeCash) {
+    return { mode: 'debit', card: null, tightCards, reasonKey: 'debts.adviseDebit' };
+  }
+  if (amt > 0 && safeCard) {
+    return {
+      mode: 'cc-safe',
+      card: safeCard,
+      tightCards,
+      reasonKey: isReimburse ? 'debts.adviseCcReimburse' : 'debts.adviseCcBridge'
+    };
+  }
+  if (amt > 0 && amt > safeCash) {
+    return { mode: 'hold', card: null, tightCards, reasonKey: 'debts.adviseHold' };
+  }
+  return { mode: 'debit', card: safeCard, tightCards: [], reasonKey: 'debts.adviseDefault' };
+}

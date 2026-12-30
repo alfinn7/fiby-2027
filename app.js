@@ -1,6 +1,6 @@
-import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.8';
-import { API_BASE } from './config.js?v=4.8';
-import { formatMonthOffset, simulateDebtPayoff } from './sim.js?v=4.8';
+import { detectInitialLang, formatCompactMoney, formatMoney, saveLang, tr } from './i18n.js?v=4.9';
+import { API_BASE } from './config.js?v=4.9';
+import { analyzeCreditCards, formatMonthOffset, recommendPaymentMethod, simulateDebtPayoff } from './sim.js?v=4.9';
 
 const SIDEBAR_KEY = 'fiby_2027_sidebar_collapsed';
 const THEME_KEY = 'color-scheme';
@@ -62,6 +62,8 @@ let extraPayMonthly = 2700000;
 let simStrategy = 'bri4m';
 let simIncludeInterest = true;
 let simBriOps = 2750000;
+let advisorAmount = 500000;
+let advisorIsReimburse = false;
 let popoverOwner = null;
 let deferredInstallPrompt = null;
 
@@ -145,6 +147,7 @@ const GAS_ACTION_MAP = {
   '/api/auth/request-otp': () => ({ action: 'requestOtp' }),
   '/api/auth/verify-otp': () => ({ action: 'verifyOtp' }),
   '/api/auth/set-password': () => ({ action: 'setPassword' }),
+  '/api/auth/change-password': () => ({ action: 'changePassword' }),
   '/api/auth/logout': () => ({ action: 'logout' }),
   '/api/state': (m) => ({ action: m === 'PUT' ? 'saveState' : 'getState' }),
   '/api/balances': () => ({ action: 'updateBalances' }),
@@ -368,9 +371,13 @@ function computeMetrics() {
   const totalSubsMonthly = state.subscriptions.reduce((a, s) => a + s.amount, 0);
   const killSavingsMonthly = state.subscriptions.filter((s) => s.status === 'Kill').reduce((a, s) => a + s.amount, 0);
 
-  const pendingReimburse = state.transactions
+  const grossPendingReimburse = state.transactions
     .filter((tx) => tx.ruleTag === 'REIMBURSE_PENDING' || (tx.category === 'Medis' && (tx.reimburseStatus === 'Belum Klaim' || tx.reimburseStatus === 'Proses CAR/Kantor')))
     .reduce((s, tx) => s + tx.amount, 0);
+  const paidMedicalReimburse = state.incomes
+    .filter((i) => i.status === 'Paid' && i.stream === 'Reimburse (Medical Claim)')
+    .reduce((s, i) => s + i.amount, 0);
+  const pendingReimburse = Math.max(0, Number((grossPendingReimburse - paidMedicalReimburse).toFixed(2)));
 
   const rekanGiftSpent = state.transactions
     .filter((tx) => tx.ruleTag === 'ZERO_BUDGET_BREACH' || tx.category === 'Kado Rekan')
@@ -401,7 +408,7 @@ function computeMetrics() {
   return {
     bcaNet, safeCash, totalCC, totalInst, totalDebt, totalInitialDebt, paidOffTotal,
     minPayCC, monthlyInst, minMonthlyDebt, activeSubsMonthly, totalSubsMonthly, killSavingsMonthly,
-    pendingReimburse, rekanGiftSpent, kidsGiftSpent, paidIncomeTotal, pipelineIncomeTotal,
+    pendingReimburse, grossPendingReimburse, paidMedicalReimburse, rekanGiftSpent, kidsGiftSpent, paidIncomeTotal, pipelineIncomeTotal,
     needsReviewIncomeCount, needsReviewIncomeTotal, reimburseTravelIncomeTotal,
     mandatoryTotal, mandatoryPendingCount,
     realExpenseTotal, noNewDebtDays, unreadCount,
@@ -850,7 +857,9 @@ function renderOverview(m) {
       <div class="card">
         <span class="card-label">${esc(t('overview.reimburseTitle'))}</span>
         <div class="kpi-sm">${esc(money(m.pendingReimburse))}</div>
-        <div class="meta">${esc(t('overview.reimburseNote'))}</div>
+        <div class="meta">${m.paidMedicalReimburse > 0
+          ? esc(t('overview.reimburseBreakdown', { gross: moneyShort(m.grossPendingReimburse), paid: moneyShort(m.paidMedicalReimburse) }))
+          : esc(t('overview.reimburseNote'))}</div>
       </div>
 
       <div class="card">
@@ -1069,8 +1078,29 @@ function updateSimulatorDom() {
   });
 }
 
-function renderDebts() {
+function buildAdvisorVerdictHtml(safeCash) {
+  const rec = recommendPaymentMethod({ amount: advisorAmount, isReimburse: advisorIsReimburse }, state.debts, safeCash);
+  const vars = rec.card
+    ? { card: rec.card.name, left: money(rec.card.leftLimit), day: rec.card.bestSwipeDay }
+    : {};
+  const tone = rec.mode === 'hold' ? 'is-stop' : (rec.mode === 'cc-safe' ? 'is-amber' : '');
+  const warn = rec.tightCards.length
+    ? `<div class="meta" style="margin-top:4px;">${esc(t('debts.adviseTightWarn', { cards: rec.tightCards.map((c) => c.name).join(', ') }))}</div>`
+    : '';
+  return `<div class="advisor-verdict ${tone}"><strong>${esc(t(rec.reasonKey, vars))}</strong>${warn}</div>`;
+}
+
+function updateAdvisorDom() {
+  const box = document.getElementById('advisorVerdict');
+  if (!box || !state) return;
+  const safeCash = Math.max(0, state.accounts.bcaGross - state.accounts.opaEscrowLocked) + state.accounts.mandiriDebit;
+  box.innerHTML = buildAdvisorVerdictHtml(safeCash);
+}
+
+function renderDebts(m) {
   const built = buildSimulatorOutputHtml();
+  const cards = analyzeCreditCards(state.debts);
+  const safeCash = m ? m.safeCash : (Math.max(0, state.accounts.bcaGross - state.accounts.opaEscrowLocked) + state.accounts.mandiriDebit);
   const presets = [0, 1000000, 2500000, 4000000, 6000000, 8000000];
   const opsPresets = [
     { val: 0, label: t('debts.simMoveDebit') },
@@ -1080,6 +1110,38 @@ function renderDebts() {
   ];
 
   return `
+    <div class="card">
+      <h2 class="section-title">${esc(t('debts.advisorTitle'))}</h2>
+      <div class="advisor-cards">
+        ${cards.map((c) => {
+          const cls = c.status === 'stop' ? 'is-stop' : (c.status === 'safe' ? 'is-safe' : '');
+          const chipCls = c.status === 'stop' ? 'burgundy' : (c.status === 'safe' ? 'sage' : 'amber');
+          const chipTxt = c.status === 'stop' ? t('debts.advisorStatusStop') : (c.status === 'safe' ? t('debts.advisorStatusSafe') : t('debts.advisorStatusCaution'));
+          return `
+            <div class="advisor-card ${cls}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:0.8125rem;">${esc(c.name)}</strong>
+                <span class="chip ${chipCls}">${esc(chipTxt)}</span>
+              </div>
+              <div class="meta">${c.utilPct.toFixed(1)}% • ${esc(moneyShort(c.leftLimit))}</div>
+              <div class="meta">${c.isGraceActive ? esc(t('debts.advisorBestDay', { day: c.bestSwipeDay })) : esc(t('debts.advisorNoGrace'))}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="grid grid-2" style="align-items:end;">
+        <div class="field">
+          <label for="advAmountIn">${esc(t('debts.advisorCheckLabel'))}</label>
+          <input id="advAmountIn" type="number" inputmode="numeric" min="0" step="50000" value="${advisorAmount}" />
+        </div>
+        <label class="switch-row">
+          <span>${esc(t('debts.advisorReimburseLabel'))}</span>
+          <input id="advReimburseToggle" class="switch-input" type="checkbox" ${advisorIsReimburse ? 'checked' : ''} />
+        </label>
+      </div>
+      <div id="advisorVerdict">${buildAdvisorVerdictHtml(safeCash)}</div>
+    </div>
+
     <div class="card subtle sim-card" id="simCard">
       <div class="card-head">
         <h2 class="section-title">${esc(t('debts.snowballTitle'))}</h2>
@@ -1215,13 +1277,20 @@ function renderIncome(m) {
 
 function renderExpenses(m) {
   const filterKeys = ['all', 'medis', 'cash', 'internal', 'Alfin', 'Ruby'];
-  const filtered = state.transactions.filter((tx) => {
-    if (txFilter === 'all') return true;
-    if (txFilter === 'medis') return tx.category === 'Medis' || tx.ruleTag === 'REIMBURSE_PENDING' || tx.ruleTag === 'PROTECTED_100%';
-    if (txFilter === 'cash') return tx.ruleTag === 'CASH_NEED_SPLIT';
-    if (txFilter === 'internal') return ['INTERNAL_TRANSFER', 'PASS_THROUGH', 'PASS_THROUGH_ESCROW'].includes(tx.ruleTag);
-    return tx.actor === txFilter;
-  });
+  const filtered = state.transactions
+    .map((tx, idx) => ({ tx, idx }))
+    .filter(({ tx }) => {
+      if (txFilter === 'all') return true;
+      if (txFilter === 'medis') return tx.category === 'Medis' || tx.ruleTag === 'REIMBURSE_PENDING' || tx.ruleTag === 'PROTECTED_100%';
+      if (txFilter === 'cash') return tx.ruleTag === 'CASH_NEED_SPLIT';
+      if (txFilter === 'internal') return ['INTERNAL_TRANSFER', 'PASS_THROUGH', 'PASS_THROUGH_ESCROW'].includes(tx.ruleTag);
+      return tx.actor === txFilter;
+    })
+    .sort((a, b) => {
+      const cmp = String(b.tx.date || '').localeCompare(String(a.tx.date || ''));
+      return cmp !== 0 ? cmp : a.idx - b.idx;
+    })
+    .map((x) => x.tx);
 
   const tagChip = (tx) => {
     if (tx.ruleTag === 'PROTECTED_100%') return '<span class="chip sage">Oma Q 100%</span>';
@@ -1237,7 +1306,9 @@ function renderExpenses(m) {
       <div class="card amber-border">
         <span class="card-label">${esc(t('expenses.pendingReimburse'))}</span>
         <div class="kpi-val">${esc(money(m.pendingReimburse))}</div>
-        <div class="meta">${esc(t('expenses.pendingNote'))}</div>
+        <div class="meta">${m.paidMedicalReimburse > 0
+          ? esc(t('overview.reimburseBreakdown', { gross: moneyShort(m.grossPendingReimburse), paid: moneyShort(m.paidMedicalReimburse) }))
+          : esc(t('expenses.pendingNote'))}</div>
       </div>
       <div class="card">
         <span class="card-label">${esc(t('expenses.realSpent'))}</span>
@@ -1246,7 +1317,10 @@ function renderExpenses(m) {
       </div>
       <div class="card" style="justify-content:center;align-items:flex-start;">
         <span class="card-label">${esc(t('expenses.quickInput'))}</span>
-        <button class="btn btn-primary btn-sm tap" data-action="screenshot-open">${ICONS.camera}<span>${esc(t('expenses.quickBtn'))}</span></button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm tap" data-action="add-expense">${esc(t('expenses.addManualBtn'))}</button>
+          <button class="btn btn-secondary btn-sm tap" data-action="screenshot-open">${ICONS.camera}<span>${esc(t('expenses.quickBtn'))}</span></button>
+        </div>
       </div>
     </div>
 
@@ -1382,6 +1456,15 @@ function renderData() {
         </div>
         ${renderMandatoryList(computeMetrics())}
         <div><button class="btn btn-secondary btn-sm tap" data-action="edit-guardrails">${esc(t('mandatory.otherLimitsBtn'))}</button></div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">${esc(t('data.securityTitle'))}</h2>
+        <div class="meta">${esc(t('data.securityDesc'))}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm tap" data-action="change-password">${esc(t('data.changePwdBtn'))}</button>
+          <button class="btn btn-secondary btn-sm tap" data-action="forgot-password">${esc(t('data.forgotPwdBtn'))}</button>
+        </div>
       </div>
 
       <div class="card">
@@ -2206,6 +2289,177 @@ async function persistFullState() {
   if (res.ok && res.data.state) state = res.data.state;
 }
 
+function openAddExpenseModal() {
+  openModal(
+    t('expenses.addExpenseTitle'),
+    `
+      <div class="field"><label for="aeMerchant">${esc(t('common.merchant'))}</label><input id="aeMerchant" placeholder="Apotek / Merchant" /></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="aeAmount">${esc(t('common.amount'))}</label><input id="aeAmount" type="number" inputmode="decimal" min="1" step="1" /></div>
+        <div class="field"><label for="aeDate">${esc(t('income.dateLabel'))}</label><input id="aeDate" type="date" value="${todayIso()}" /></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="field">
+          <label for="aeCat">${esc(t('common.category'))}</label>
+          <select id="aeCat">
+            ${ALL_CATEGORIES.filter((c) => c !== 'Gaji').map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="aeAcc">${esc(t('common.account'))}</label>
+          <select id="aeAcc">
+            ${ALL_ACCOUNTS.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field"><label for="aeNote">${esc(t('common.note'))}</label><input id="aeNote" /></div>
+      <label class="switch-row">
+        <span>${esc(t('expenses.adjustBalanceLabel'))}</span>
+        <input id="aeAdjustBal" class="switch-input" type="checkbox" checked />
+      </label>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="aeSaveBtn">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#aeSaveBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const merchant = modal.querySelector('#aeMerchant').value.trim();
+        const amount = Number(modal.querySelector('#aeAmount').value) || 0;
+        if (!merchant || amount <= 0) {
+          toast(`${t('common.merchant')} & ${t('common.amount')}`, 'error');
+          return;
+        }
+        const res = await api('/api/transactions', {
+          method: 'POST',
+          body: JSON.stringify({
+            merchant,
+            amount,
+            date: modal.querySelector('#aeDate').value || todayIso(),
+            category: modal.querySelector('#aeCat').value,
+            account: modal.querySelector('#aeAcc').value,
+            note: modal.querySelector('#aeNote').value.trim(),
+            skipBalance: !modal.querySelector('#aeAdjustBal').checked,
+            source: 'Manual',
+            allowDuplicate: true
+          })
+        });
+        if (res.ok) {
+          state = res.data.state;
+          modal.close();
+          render();
+          toast(res.data.sheetSync?.synced ? t('common.sheetSynced') : t('common.saved'), 'success');
+        } else {
+          toast(res.data.error || 'Error', 'error');
+        }
+      }));
+    }
+  );
+}
+
+function openChangePasswordModal() {
+  openModal(
+    t('data.changePwdBtn'),
+    `
+      <div class="field"><label for="cpOld">${esc(t('data.currentPwdLabel'))}</label><input id="cpOld" type="password" autocomplete="current-password" /></div>
+      <div class="field"><label for="cpNew">${esc(t('login.newPasswordLabel'))}</label><input id="cpNew" type="password" minlength="8" autocomplete="new-password" /></div>
+      <div class="field"><label for="cpConfirm">${esc(t('login.confirmPasswordLabel'))}</label><input id="cpConfirm" type="password" minlength="8" autocomplete="new-password" /></div>
+      <div id="cpErr" class="error-text" hidden></div>
+    `,
+    `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="cpSaveBtn">${esc(t('common.save'))}</button>`,
+    (modal) => {
+      const btn = modal.querySelector('#cpSaveBtn');
+      const errEl = modal.querySelector('#cpErr');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const currentPassword = modal.querySelector('#cpOld').value;
+        const newPassword = modal.querySelector('#cpNew').value;
+        const confirmPassword = modal.querySelector('#cpConfirm').value;
+        if (newPassword.length < 8) { errEl.hidden = false; errEl.textContent = t('login.passwordShort'); return; }
+        if (newPassword !== confirmPassword) { errEl.hidden = false; errEl.textContent = t('login.passwordMismatch'); return; }
+        errEl.hidden = true;
+        const res = await api('/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+        });
+        if (res.ok) {
+          modal.close();
+          toast(t('data.pwdChangedToast'), 'success');
+        } else {
+          errEl.hidden = false;
+          errEl.textContent = res.data.error || 'Error';
+        }
+      }));
+    }
+  );
+}
+
+function openForgotPasswordModal() {
+  const email = authInfo.user?.email || '';
+  if (!email) return;
+  let step = 'confirm';
+  let setupToken = '';
+  let devOtp = '';
+  let errText = '';
+
+  function renderStep(modal) {
+    const body = modal.querySelector('.modal-body');
+    const foot = modal.querySelector('.modal-foot');
+    if (step === 'confirm') {
+      body.innerHTML = `<div class="meta">${esc(t('data.sendOtpConfirm', { email }))}</div>${errText ? `<div class="error-text">${esc(errText)}</div>` : ''}`;
+      foot.innerHTML = `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="fpSendBtn">${esc(t('data.sendOtpBtn'))}</button>`;
+      foot.querySelector('[data-close-modal]').addEventListener('click', () => modal.close());
+      const btn = foot.querySelector('#fpSendBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.processing'), async () => {
+        const res = await api('/api/auth/request-otp', { method: 'POST', body: JSON.stringify({ email, lang }) });
+        if (!res.ok) { errText = res.data.error || 'Error'; renderStep(modal); return; }
+        devOtp = res.data.devOtp || '';
+        errText = '';
+        step = 'otp';
+        renderStep(modal);
+      }));
+    } else if (step === 'otp') {
+      body.innerHTML = `
+        <div class="meta">${esc(t('login.sentHint', { email }))}</div>
+        ${devOtp ? `<div class="dev-otp-box"><span>${esc(t('login.devOtpTitle'))}</span><strong class="mono">${esc(devOtp)}</strong></div>` : ''}
+        <div class="field"><label for="fpOtp">${esc(t('login.otpLabel'))}</label><input id="fpOtp" class="otp-input" inputmode="numeric" maxlength="6" placeholder="000000" /></div>
+        ${errText ? `<div class="error-text">${esc(errText)}</div>` : ''}
+      `;
+      foot.innerHTML = `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="fpVerBtn">${esc(t('login.verifyOtpBtn'))}</button>`;
+      foot.querySelector('[data-close-modal]').addEventListener('click', () => modal.close());
+      const btn = foot.querySelector('#fpVerBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('login.verifying'), async () => {
+        const code = modal.querySelector('#fpOtp').value.trim();
+        const res = await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, code }) });
+        if (!res.ok) { errText = res.data.error || 'Invalid OTP'; renderStep(modal); return; }
+        setupToken = res.data.setupToken || '';
+        devOtp = '';
+        errText = '';
+        step = 'new-pwd';
+        renderStep(modal);
+      }));
+    } else {
+      body.innerHTML = `
+        <div class="field"><label for="fpNew">${esc(t('login.newPasswordLabel'))}</label><input id="fpNew" type="password" minlength="8" autocomplete="new-password" /></div>
+        <div class="field"><label for="fpConf">${esc(t('login.confirmPasswordLabel'))}</label><input id="fpConf" type="password" minlength="8" autocomplete="new-password" /></div>
+        ${errText ? `<div class="error-text">${esc(errText)}</div>` : ''}
+      `;
+      foot.innerHTML = `<button class="btn btn-secondary tap" data-close-modal>${esc(t('common.cancel'))}</button><button class="btn btn-primary tap" id="fpSaveBtn">${esc(t('common.save'))}</button>`;
+      foot.querySelector('[data-close-modal]').addEventListener('click', () => modal.close());
+      const btn = foot.querySelector('#fpSaveBtn');
+      btn.addEventListener('click', () => withBusyButton(btn, t('common.saving'), async () => {
+        const password = modal.querySelector('#fpNew').value;
+        const confirmPassword = modal.querySelector('#fpConf').value;
+        if (password.length < 8) { errText = t('login.passwordShort'); renderStep(modal); return; }
+        if (password !== confirmPassword) { errText = t('login.passwordMismatch'); renderStep(modal); return; }
+        const res = await api('/api/auth/set-password', { method: 'POST', body: JSON.stringify({ setupToken, password, confirmPassword }) });
+        if (!res.ok) { errText = res.data.error || 'Error'; renderStep(modal); return; }
+        modal.close();
+        toast(t('data.pwdChangedToast'), 'success');
+      }));
+    }
+  }
+
+  openModal(t('data.forgotPwdBtn'), '', '', (modal) => renderStep(modal));
+}
+
 function openAddIncomeModal() {
   openModal(
     t('income.modalTitle'),
@@ -2378,6 +2632,9 @@ function bindViewEvents() {
   document.querySelectorAll('[data-action="edit-balances"]').forEach((b) => b.addEventListener('click', openEditBalancesModal));
   document.querySelectorAll('[data-action="edit-guardrails"]').forEach((b) => b.addEventListener('click', openEditGuardrailsModal));
   document.querySelectorAll('[data-action="add-mandatory"]').forEach((b) => b.addEventListener('click', () => openMandatoryBudgetModal(null)));
+  document.querySelectorAll('[data-action="add-expense"]').forEach((b) => b.addEventListener('click', openAddExpenseModal));
+  document.querySelectorAll('[data-action="change-password"]').forEach((b) => b.addEventListener('click', openChangePasswordModal));
+  document.querySelectorAll('[data-action="forgot-password"]').forEach((b) => b.addEventListener('click', openForgotPasswordModal));
 
   document.querySelectorAll('[data-toggle-mb]').forEach((cb) => cb.addEventListener('change', async () => {
     const cur = Array.isArray(state.mandatoryBudgets) ? state.mandatoryBudgets.map((x) => ({ ...x })) : [];
@@ -2486,6 +2743,16 @@ function bindViewEvents() {
   if (simIntToggle) simIntToggle.addEventListener('change', (e) => {
     simIncludeInterest = Boolean(e.target.checked);
     updateSimulatorDom();
+  });
+  const advAmountIn = document.getElementById('advAmountIn');
+  if (advAmountIn) advAmountIn.addEventListener('input', (e) => {
+    advisorAmount = Math.max(0, Number(e.target.value) || 0);
+    updateAdvisorDom();
+  });
+  const advReimb = document.getElementById('advReimburseToggle');
+  if (advReimb) advReimb.addEventListener('change', (e) => {
+    advisorIsReimburse = Boolean(e.target.checked);
+    updateAdvisorDom();
   });
 
   document.querySelectorAll('[data-pay-debt]').forEach((b) => b.addEventListener('click', () => openPayDebtModal(b.dataset.payDebt)));
